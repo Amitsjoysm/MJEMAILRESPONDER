@@ -314,6 +314,130 @@ class EmailAssistantAPITester:
         
         return success
 
+    def test_test_session_scenarios(self):
+        """Test GET /api/test-session/scenarios - should return 8 preset scenarios with auth"""
+        success, response = self.run_test(
+            "Test Session Scenarios",
+            "GET",
+            "test-session/scenarios", 
+            200,
+            auth_required=True
+        )
+        
+        if success and isinstance(response, list):
+            scenario_count = len(response)
+            self.log(f"   Found {scenario_count} scenarios")
+            
+            if scenario_count == 8:
+                self.log("✅ Correct number of test scenarios (8)")
+                # Log scenario details
+                for i, scenario in enumerate(response[:3]):
+                    self.log(f"   Scenario {i+1}: {scenario.get('title', 'Unknown')} ({scenario.get('category', 'Unknown')})")
+                
+                # Check required fields
+                first_scenario = response[0] if response else {}
+                required_fields = ['id', 'title', 'description', 'icon', 'category', 'from_email', 'subject', 'body']
+                missing_fields = [field for field in required_fields if field not in first_scenario]
+                
+                if not missing_fields:
+                    self.log("✅ All required scenario fields present")
+                    return True
+                else:
+                    self.log(f"❌ Missing scenario fields: {missing_fields}")
+                    return False
+            else:
+                self.log(f"❌ Expected 8 scenarios, got {scenario_count}")
+                return False
+        
+        return success
+
+    def test_test_session_send_message(self):
+        """Test POST /api/test-session/send-message - processes an email and returns comprehensive response"""
+        # Use first scenario data for testing
+        test_message = {
+            "from_email": "sarah.chen@techstartup.io", 
+            "subject": "Pricing for a growing startup",
+            "body": "Hi there,\n\nWe're a tech startup with about 50 employees and growing fast. Our team spends too much time managing emails manually.\n\nCould you share your pricing plans? We're particularly interested in automation features and CRM integration.\n\nThanks,\nSarah Chen\nCOO, TechStartup.io",
+            "is_reply": False
+        }
+        
+        success, response = self.run_test(
+            "Test Session Send Message",
+            "POST", 
+            "test-session/send-message",
+            200,
+            data=test_message,
+            auth_required=True
+        )
+        
+        if success and isinstance(response, dict):
+            # Check required response fields
+            required_fields = [
+                'session_id', 'conversation_history', 'processing_pipeline', 
+                'reply_suggestions', 'lead_info', 'follow_ups', 'agent_actions',
+                'calendar_events', 'summary'
+            ]
+            missing_fields = [field for field in required_fields if field not in response]
+            
+            if not missing_fields:
+                self.log("✅ All required response fields present")
+                self.log(f"   Session ID: {response.get('session_id', 'N/A')}")
+                self.log(f"   Conversation messages: {len(response.get('conversation_history', []))}")
+                self.log(f"   Pipeline steps: {len(response.get('processing_pipeline', []))}")
+                self.log(f"   Reply suggestions: {len(response.get('reply_suggestions', []))}")
+                self.log(f"   Agent actions: {len(response.get('agent_actions', []))}")
+                
+                # Store session_id for follow-up test
+                self.test_session_id = response.get('session_id')
+                return True
+            else:
+                self.log(f"❌ Missing response fields: {missing_fields}")
+                return False
+        
+        return success
+
+    def test_test_session_reply_cancels_followups(self):
+        """Test POST /api/test-session/send-message with is_reply=true cancels previous follow-ups"""
+        if not hasattr(self, 'test_session_id') or not self.test_session_id:
+            self.log("❌ No test session ID available, skipping reply test")
+            return False
+            
+        reply_message = {
+            "session_id": self.test_session_id,
+            "from_email": "sarah.chen@techstartup.io",
+            "subject": "Re: Pricing for a growing startup", 
+            "body": "Thanks for the information! That sounds perfect. Can we schedule a demo call next week?",
+            "is_reply": True
+        }
+        
+        success, response = self.run_test(
+            "Test Session Reply Cancels Follow-ups",
+            "POST",
+            "test-session/send-message",
+            200, 
+            data=reply_message,
+            auth_required=True
+        )
+        
+        if success and isinstance(response, dict):
+            # Check if follow-ups were cancelled
+            agent_actions = response.get('agent_actions', [])
+            followup_cancelled_action = next(
+                (action for action in agent_actions if action.get('action') == 'followups_cancelled'),
+                None
+            )
+            
+            if followup_cancelled_action:
+                self.log("✅ Follow-ups were cancelled on reply")
+                cancelled_count = followup_cancelled_action.get('details', {}).get('count', 0)
+                self.log(f"   Cancelled follow-ups: {cancelled_count}")
+                return True
+            else:
+                self.log("❌ No follow-up cancellation action found")
+                return False
+        
+        return success
+
     def print_final_results(self):
         """Print final test results summary"""
         self.log("=" * 60)
@@ -348,7 +472,10 @@ def main():
         tester.test_campaign_templates,
         tester.test_campaign_contacts,
         tester.test_campaigns,
-        tester.test_leads
+        tester.test_leads,
+        tester.test_test_session_scenarios,
+        tester.test_test_session_send_message,
+        tester.test_test_session_reply_cancels_followups
     ]
     
     all_passed = True

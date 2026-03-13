@@ -33,6 +33,95 @@ class TestSessionResponse(BaseModel):
     calendar_events: List[Dict[str, Any]]
     agent_actions: List[Dict[str, Any]]
     summary: Dict[str, Any]
+    reply_suggestions: List[Dict[str, Any]] = []
+    processing_pipeline: List[Dict[str, Any]] = []
+
+
+@router.get("/scenarios")
+async def get_test_scenarios(user: User = Depends(get_current_user_from_token)):
+    """Get preset test scenarios for quick testing"""
+    return [
+        {
+            "id": "pricing_lead",
+            "title": "Pricing Inquiry (Lead)",
+            "description": "A potential customer asking about pricing and plans",
+            "icon": "dollar",
+            "category": "lead",
+            "from_email": "sarah.chen@techstartup.io",
+            "subject": "Pricing for a growing startup",
+            "body": "Hi there,\n\nWe're a tech startup with about 50 employees and growing fast. Our team spends too much time managing emails manually.\n\nCould you share your pricing plans? We're particularly interested in automation features and CRM integration.\n\nThanks,\nSarah Chen\nCOO, TechStartup.io"
+        },
+        {
+            "id": "demo_request",
+            "title": "Demo Request (Lead)",
+            "description": "Prospect requesting a product demo",
+            "icon": "play",
+            "category": "lead",
+            "from_email": "james.wilson@enterprise.com",
+            "subject": "Requesting a product demo",
+            "body": "Hello,\n\nI head the operations team at Enterprise Corp (200+ employees). We've been looking for an AI-powered email solution and your product caught my attention.\n\nWould it be possible to schedule a demo? We'd like to see the intent classification and auto-response features in action.\n\nBest regards,\nJames Wilson\nVP Operations"
+        },
+        {
+            "id": "meeting_schedule",
+            "title": "Schedule Meeting",
+            "description": "Someone requesting to schedule a meeting",
+            "icon": "calendar",
+            "category": "meeting",
+            "from_email": "priya.kumar@partnerfirm.com",
+            "subject": "Let's schedule a call next Tuesday",
+            "body": "Hi,\n\nI'd love to discuss a potential partnership between our companies. Are you available next Tuesday at 2 PM IST for a 30-minute call?\n\nLooking forward to hearing from you.\n\nBest,\nPriya Kumar"
+        },
+        {
+            "id": "meeting_reschedule",
+            "title": "Reschedule Meeting",
+            "description": "Request to change an existing meeting time",
+            "icon": "clock",
+            "category": "meeting",
+            "from_email": "alex.rivera@client.co",
+            "subject": "Need to reschedule our call",
+            "body": "Hi,\n\nSomething came up and I won't be able to make our scheduled call. Would Wednesday at 3 PM work instead? Sorry for the inconvenience.\n\nThanks,\nAlex"
+        },
+        {
+            "id": "support_issue",
+            "title": "Support Request",
+            "description": "A user reporting a problem or asking for help",
+            "icon": "help",
+            "category": "support",
+            "from_email": "mike.thomas@userfirm.com",
+            "subject": "Issue with email integration",
+            "body": "Hello support team,\n\nI'm having trouble connecting my Gmail account. The OAuth flow keeps failing with a redirect error. I've tried multiple browsers but the issue persists.\n\nCan you help me troubleshoot this?\n\nThanks,\nMike Thomas"
+        },
+        {
+            "id": "general_inquiry",
+            "title": "General Question",
+            "description": "General product or company inquiry",
+            "icon": "info",
+            "category": "general",
+            "from_email": "lisa.park@curious.co",
+            "subject": "Question about your AI capabilities",
+            "body": "Hi,\n\nI came across your product and I'm curious about how the AI email classification works. Does it learn from user behavior over time? Also, what languages do you support?\n\nThanks,\nLisa Park"
+        },
+        {
+            "id": "thank_you",
+            "title": "Thank You / Positive Feedback",
+            "description": "Customer sending appreciation or positive feedback",
+            "icon": "heart",
+            "category": "general",
+            "from_email": "david.lee@happyclient.com",
+            "subject": "Great experience with your tool!",
+            "body": "Hey team,\n\nJust wanted to say thank you for the amazing product! Our response time has dropped from 4 hours to under 15 minutes since we started using your platform. The team loves it.\n\nKeep up the great work!\n\nDavid"
+        },
+        {
+            "id": "qualification_answer",
+            "title": "Lead Qualification Reply",
+            "description": "Lead answering qualification questions",
+            "icon": "check",
+            "category": "lead",
+            "from_email": "sarah.chen@techstartup.io",
+            "subject": "Re: Pricing for a growing startup",
+            "body": "Hi,\n\nThanks for the info! To answer your questions:\n\n- Team size handling emails: About 15 people across support and sales\n- Monthly email volume: Around 5,000-8,000 emails\n- Budget: We're flexible, looking at $200-500/month range\n\nWould love to see a demo if possible!\n\nSarah"
+        }
+    ]
 
 @router.post("/send-message", response_model=TestSessionResponse)
 async def send_test_message(
@@ -416,6 +505,73 @@ async def send_test_message(
                     "qualification_reasons": lead_doc.get('qualification_reasons', [])
                 }
         
+        # Build processing pipeline
+        processing_pipeline = []
+        pipeline_steps = [
+            ("receive", "Email Received", f"From {request.from_email}", True),
+            ("classify", "Intent Classified", intent_doc.get('name', 'Unknown') if intent_doc else 'No match', intent_doc is not None),
+        ]
+        if intent_doc and intent_doc.get('is_inbound_lead'):
+            pipeline_steps.append(("lead", "Lead Processed", f"Stage: {lead_info['stage'] if lead_info else 'new'}", lead_action is not None))
+        if request.is_reply:
+            pipeline_steps.append(("cancel_followups", "Follow-ups Cancelled", f"{len(cancelled_followups)} cancelled", len(cancelled_followups) > 0))
+        pipeline_steps.append(("meeting", "Meeting Detection", f"{'Detected' if is_meeting else 'None'}", True))
+        pipeline_steps.append(("draft", "Draft Generated", f"{len(draft)} chars", len(draft) > 0))
+        pipeline_steps.append(("validate", "Draft Validated", f"{'Passed' if is_valid else 'Issues found'}", True))
+        if new_followups:
+            pipeline_steps.append(("followups", "Follow-ups Created", f"{len(new_followups)} scheduled", True))
+        if calendar_event:
+            pipeline_steps.append(("calendar", "Calendar Event Created", calendar_event.get('title', 'Meeting'), True))
+
+        for step_id, label, detail, success in pipeline_steps:
+            processing_pipeline.append({
+                "step_id": step_id,
+                "label": label,
+                "detail": detail,
+                "success": success
+            })
+
+        # Build reply suggestions based on context
+        reply_suggestions = []
+        if lead_info and lead_info.get('stage') == 'awaiting_info':
+            reply_suggestions.append({
+                "id": "answer_qual",
+                "label": "Answer Qualification Questions",
+                "body": "Company size: 75 employees\nBudget: $200-500/month\nIndustry: Technology/SaaS\nTimeline: Starting next quarter",
+                "icon": "clipboard"
+            })
+        if not calendar_event:
+            reply_suggestions.append({
+                "id": "schedule_meeting",
+                "label": "Schedule a Meeting",
+                "body": "Sounds great! Can we schedule a call next Tuesday at 2 PM to discuss further? A 30-minute call would be perfect.",
+                "icon": "calendar"
+            })
+            reply_suggestions.append({
+                "id": "reschedule",
+                "label": "Reschedule Meeting",
+                "body": "Actually, I need to reschedule. Would Wednesday at 3 PM work instead?",
+                "icon": "clock"
+            })
+        reply_suggestions.append({
+            "id": "positive",
+            "label": "Positive Reply",
+            "body": "Thanks for the detailed information! This is exactly what we were looking for. Let's move forward.",
+            "icon": "thumbs-up"
+        })
+        reply_suggestions.append({
+            "id": "more_info",
+            "label": "Ask for More Info",
+            "body": "Thanks! Could you share more details about the integration capabilities and onboarding process?",
+            "icon": "help"
+        })
+        reply_suggestions.append({
+            "id": "not_interested",
+            "label": "Not Interested",
+            "body": "Thank you for the information, but this isn't quite what we're looking for right now. We'll keep you in mind for the future.",
+            "icon": "x"
+        })
+
         # Build summary
         summary = {
             "total_messages": len(updated_conversation),
@@ -433,7 +589,9 @@ async def send_test_message(
             lead_info=lead_info,
             calendar_events=updated_calendar,
             agent_actions=updated_actions,
-            summary=summary
+            summary=summary,
+            reply_suggestions=reply_suggestions,
+            processing_pipeline=processing_pipeline
         )
         
     except Exception as e:

@@ -690,6 +690,11 @@ class API {
     const response = await this.axios.delete(`/test-session/session/${sessionId}`);
     return response.data;
   }
+
+  async getTestScenarios() {
+    const response = await this.axios.get('/test-session/scenarios');
+    return response.data;
+  }
 }
 
 export default new API();

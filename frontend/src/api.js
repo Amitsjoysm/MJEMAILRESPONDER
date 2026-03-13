@@ -128,6 +128,20 @@ class API {
     }, 'login');
   }
 
+  async verifyOtp(data) {
+    return this._safeRequest(async () => {
+      const response = await this.axios.post('/auth/verify-otp', data);
+      return response.data;
+    }, 'verifyOtp');
+  }
+
+  async resendOtp(email) {
+    return this._safeRequest(async () => {
+      const response = await this.axios.post('/auth/resend-otp', { email });
+      return response.data;
+    }, 'resendOtp');
+  }
+
   async getProfile() {
     const response = await this.axios.get('/auth/me');
     return response.data;

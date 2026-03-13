@@ -30,7 +30,6 @@ export const AuthProvider = ({ children }) => {
       setUser(profile);
     } catch (error) {
       console.error('Failed to load user:', error);
-      // Clear invalid token silently
       localStorage.removeItem('token');
       setToken(null);
       setUser(null);
@@ -48,11 +47,21 @@ export const AuthProvider = ({ children }) => {
   };
 
   const register = async (email, password, full_name) => {
+    // Register now returns message + email, NOT a token
     const response = await API.register({ email, password, full_name });
+    return response;
+  };
+
+  const verifyOtp = async (email, otp) => {
+    const response = await API.verifyOtp({ email, otp });
     localStorage.setItem('token', response.access_token);
     setToken(response.access_token);
     setUser(response.user);
     return response;
+  };
+
+  const resendOtp = async (email) => {
+    return await API.resendOtp(email);
   };
 
   const logout = () => {
@@ -68,7 +77,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshUser, isAuthenticated: !!user }}>
+    <AuthContext.Provider value={{ user, loading, login, register, verifyOtp, resendOtp, logout, refreshUser, isAuthenticated: !!user }}>
       {children}
     </AuthContext.Provider>
   );

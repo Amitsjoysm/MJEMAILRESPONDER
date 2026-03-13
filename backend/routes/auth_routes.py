@@ -5,9 +5,11 @@ from pydantic import BaseModel
 from datetime import datetime, timezone
 import logging
 import traceback
+import os
 
 from services.auth_service import AuthService
-from models.user import UserCreate, UserLogin, TokenResponse, UserResponse, User
+from services.otp_service import OTPService
+from models.user import UserCreate, UserLogin, TokenResponse, UserResponse, User, OTPRequest, ResendOTPRequest
 
 logger = logging.getLogger(__name__)
 
@@ -25,24 +27,104 @@ async def get_current_user_from_token(authorization: Optional[str] = Header(None
     auth_service = AuthService(db)
     return await auth_service.get_current_user(token)
 
-@router.post("/register", response_model=TokenResponse)
+@router.post("/register")
 async def register(user_data: UserCreate, db: AsyncIOMotorDatabase = Depends(get_db)):
-    """Register new user"""
+    """Register new user - sends OTP for verification, does NOT return token"""
     auth_service = AuthService(db)
     user = await auth_service.register(user_data)
+
+    # Send OTP
+    otp_service = OTPService(db)
+    smtp_email = os.environ.get("SMTP_EMAIL")
+    smtp_password = os.environ.get("SMTP_PASSWORD")
+    if not smtp_email or not smtp_password:
+        raise HTTPException(status_code=500, detail="SMTP not configured")
+
+    try:
+        await otp_service.create_and_send_otp(user.email, smtp_email, smtp_password)
+    except Exception as e:
+        logger.error(f"OTP send failed: {e}")
+        raise HTTPException(status_code=500, detail="Failed to send verification email. Please try again.")
+
+    return {
+        "message": "Registration successful. Please verify your email with the OTP sent.",
+        "email": user.email,
+        "requires_verification": True
+    }
+
+@router.post("/verify-otp", response_model=TokenResponse)
+async def verify_otp(data: OTPRequest, db: AsyncIOMotorDatabase = Depends(get_db)):
+    """Verify OTP and return token"""
+    otp_service = OTPService(db)
+    valid = await otp_service.verify_otp(data.email, data.otp)
+    if not valid:
+        raise HTTPException(status_code=400, detail="Invalid or expired OTP. Please try again.")
+
+    # Mark user as verified
+    await db.users.update_one(
+        {"email": data.email},
+        {"$set": {"email_verified": True, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+
+    # Return token
+    auth_service = AuthService(db)
+    user_doc = await db.users.find_one({"email": data.email})
+    if not user_doc:
+        raise HTTPException(status_code=404, detail="User not found")
+    user = User(**user_doc)
     token = auth_service.create_access_token(user.id)
-    
+
     return TokenResponse(
         access_token=token,
         user=auth_service.user_to_response(user)
     )
 
+@router.post("/resend-otp")
+async def resend_otp(data: ResendOTPRequest, db: AsyncIOMotorDatabase = Depends(get_db)):
+    """Resend OTP to user email"""
+    user_doc = await db.users.find_one({"email": data.email})
+    if not user_doc:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if user_doc.get("email_verified", False):
+        raise HTTPException(status_code=400, detail="Email already verified")
+
+    otp_service = OTPService(db)
+    smtp_email = os.environ.get("SMTP_EMAIL")
+    smtp_password = os.environ.get("SMTP_PASSWORD")
+    if not smtp_email or not smtp_password:
+        raise HTTPException(status_code=500, detail="SMTP not configured")
+
+    try:
+        await otp_service.create_and_send_otp(data.email, smtp_email, smtp_password)
+    except Exception as e:
+        logger.error(f"Resend OTP failed: {e}")
+        raise HTTPException(status_code=500, detail="Failed to send verification email")
+
+    return {"message": "OTP resent successfully", "email": data.email}
+
 @router.post("/login", response_model=TokenResponse)
 async def login(credentials: UserLogin, db: AsyncIOMotorDatabase = Depends(get_db)):
-    """Login user"""
+    """Login user - only verified users allowed"""
     auth_service = AuthService(db)
     token, user = await auth_service.login(credentials)
-    
+
+    # Check email verification
+    if not user.email_verified:
+        # Send a new OTP so user can verify
+        otp_service = OTPService(db)
+        smtp_email = os.environ.get("SMTP_EMAIL")
+        smtp_password = os.environ.get("SMTP_PASSWORD")
+        if smtp_email and smtp_password:
+            try:
+                await otp_service.create_and_send_otp(user.email, smtp_email, smtp_password)
+            except Exception:
+                pass
+        raise HTTPException(
+            status_code=403,
+            detail="Email not verified. A new verification code has been sent to your email."
+        )
+
     return TokenResponse(
         access_token=token,
         user=auth_service.user_to_response(user)

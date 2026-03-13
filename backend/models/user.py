@@ -35,6 +35,9 @@ class User(BaseModel):
     default_qualification_criteria_id: Optional[str] = None  # Default criteria to use
     default_nurturing_config_id: Optional[str] = None  # Default nurturing config to use
     
+    # Email verification
+    email_verified: bool = False
+
     # Calendar & Timezone Preferences
     timezone: str = "UTC"  # User's preferred timezone (e.g., "America/New_York", "Europe/London")
     working_hours_start: str = "09:00"  # Working hours start time (24h format)
@@ -73,3 +76,10 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserResponse
+
+class OTPRequest(BaseModel):
+    email: EmailStr
+    otp: str
+
+class ResendOTPRequest(BaseModel):
+    email: EmailStr

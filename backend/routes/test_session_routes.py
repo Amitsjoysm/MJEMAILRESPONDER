@@ -710,3 +710,255 @@ async def get_test_session(
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+
+# ============================================================================
+# REPLAY & COMPARE FEATURE
+# ============================================================================
+
+class ReplayVariant(BaseModel):
+    """A single variant configuration for replay"""
+    label: str = "Variant"
+    persona_override: Optional[str] = None  # Custom persona text, None = use default
+    kb_ids: Optional[List[str]] = None       # Specific KB entry IDs, None = use all
+    intent_override_id: Optional[str] = None # Override intent, None = auto-classify
+
+class ReplayRequest(BaseModel):
+    """Request to replay an email with different configurations"""
+    from_email: str
+    subject: str
+    body: str
+    variants: List[ReplayVariant]  # 2-4 variants to compare
+
+class ReplayResult(BaseModel):
+    """Result of a single replay variant"""
+    label: str
+    persona_used: Optional[str]
+    kb_count: int
+    intent_name: str
+    intent_confidence: float
+    is_meeting: bool
+    meeting_confidence: float
+    draft: str
+    draft_length: int
+    is_valid: bool
+    validation_issues: List[str]
+    processing_steps: List[Dict[str, Any]]
+    tokens_used: int
+
+class ReplayCompareResponse(BaseModel):
+    """Response for replay comparison"""
+    email_subject: str
+    email_from: str
+    results: List[ReplayResult]
+
+@router.get("/compare-options")
+async def get_compare_options(
+    user: User = Depends(get_current_user_from_token),
+    db=Depends(get_db)
+):
+    """Get available options for Replay & Compare configuration"""
+    user_id = user.id
+
+    # Get KB entries
+    kb_entries = await db.knowledge_base.find(
+        {"user_id": user_id, "is_active": True},
+        {"_id": 0, "id": 1, "title": 1, "category": 1, "content": 1}
+    ).to_list(100)
+
+    # Get intents
+    intents = await db.intents.find(
+        {"user_id": user_id, "is_active": True},
+        {"_id": 0, "id": 1, "name": 1, "description": 1, "is_inbound_lead": 1, "is_default": 1}
+    ).to_list(50)
+
+    # Get user persona
+    user_doc = await db.users.find_one({"id": user_id}, {"_id": 0, "persona": 1})
+    current_persona = user_doc.get("persona", "") if user_doc else ""
+
+    # Preset personas for quick testing
+    preset_personas = [
+        {
+            "id": "friendly",
+            "label": "Friendly & Casual",
+            "text": "You are warm, approachable, and use a casual tone. Use first names, contractions, and keep things light. End with something positive."
+        },
+        {
+            "id": "formal",
+            "label": "Formal & Corporate",
+            "text": "You are highly professional and formal. Use complete sentences, proper titles, and maintain a corporate tone. Avoid slang or casual language."
+        },
+        {
+            "id": "concise",
+            "label": "Ultra Concise",
+            "text": "You are extremely brief and to-the-point. No fluff, no pleasantries beyond a quick greeting. Answer in 2-3 sentences maximum."
+        },
+        {
+            "id": "consultative",
+            "label": "Consultative Expert",
+            "text": "You are a trusted advisor. Ask clarifying questions, provide expert insights, and guide the conversation toward the best solution. Show deep domain expertise."
+        },
+        {
+            "id": "enthusiastic",
+            "label": "Enthusiastic & Energetic",
+            "text": "You are highly enthusiastic and passionate about helping. Use exclamation points sparingly but effectively. Show genuine excitement about the prospect's needs."
+        }
+    ]
+
+    return {
+        "knowledge_base": kb_entries,
+        "intents": intents,
+        "current_persona": current_persona,
+        "preset_personas": preset_personas
+    }
+
+
+@router.post("/replay", response_model=ReplayCompareResponse)
+async def replay_and_compare(
+    request: ReplayRequest,
+    user: User = Depends(get_current_user_from_token),
+    db=Depends(get_db)
+):
+    """
+    Replay the same email through multiple AI configurations and compare results.
+    Each variant can have different persona, KB subset, or intent override.
+    """
+    user_id = user.id
+
+    if len(request.variants) < 1 or len(request.variants) > 4:
+        raise HTTPException(status_code=400, detail="Provide 1-4 variants")
+
+    # Create test email object
+    email_id = f"replay_{uuid.uuid4().hex[:8]}"
+    test_email = Email(
+        id=email_id,
+        user_id=user_id,
+        email_account_id="replay-test",
+        message_id=f"<{email_id}@replay.test>",
+        thread_id=f"replay_{uuid.uuid4().hex[:8]}",
+        from_email=request.from_email,
+        to_email=["test@example.com"],
+        subject=request.subject,
+        body=request.body,
+        received_at=datetime.now(timezone.utc).isoformat(),
+        status="pending"
+    )
+
+    results = []
+
+    for variant in request.variants:
+        try:
+            steps = []
+            tokens = 0
+
+            ai_service = AIAgentService(db)
+
+            # STEP 1: Intent Classification (or override)
+            if variant.intent_override_id:
+                intent_doc = await db.intents.find_one({"id": variant.intent_override_id, "user_id": user_id})
+                if not intent_doc:
+                    raise HTTPException(status_code=400, detail=f"Intent {variant.intent_override_id} not found")
+                intent_id = intent_doc["id"]
+                confidence = 1.0
+                steps.append({"step": "intent", "detail": f"Override: {intent_doc['name']}", "success": True})
+            else:
+                intent_id, confidence, intent_doc = await ai_service.classify_intent(test_email, user_id)
+                steps.append({
+                    "step": "intent",
+                    "detail": f"{intent_doc.get('name', 'Unknown') if intent_doc else 'None'} ({confidence:.0%})",
+                    "success": intent_doc is not None
+                })
+
+            # STEP 2: Meeting Detection
+            is_meeting, meeting_conf, meeting_details = await ai_service.detect_meeting(test_email, thread_context=[])
+            steps.append({"step": "meeting", "detail": f"{'Detected' if is_meeting else 'None'} ({meeting_conf:.0%})", "success": True})
+
+            # STEP 3: Draft Generation with overrides
+            # Temporarily override persona and KB in the ai_service context
+            original_get_context = ai_service._get_draft_context
+
+            async def _patched_context(uid, account_id, iid):
+                ctx = await original_get_context(uid, account_id, iid)
+
+                # Override persona if specified
+                if variant.persona_override is not None:
+                    ctx['persona'] = variant.persona_override if variant.persona_override else None
+
+                # Override KB if specific IDs provided
+                if variant.kb_ids is not None:
+                    if len(variant.kb_ids) == 0:
+                        ctx['knowledge_base'] = []
+                    else:
+                        filtered = [kb for kb in ctx['knowledge_base'] if kb.get('id') in variant.kb_ids]
+                        ctx['knowledge_base'] = filtered
+
+                return ctx
+
+            ai_service._get_draft_context = _patched_context
+
+            draft, draft_tokens = await ai_service.generate_draft(
+                email=test_email,
+                user_id=user_id,
+                intent_id=intent_id,
+                thread_context=[],
+                meeting_info={"detected": is_meeting, "confidence": meeting_conf, "details": meeting_details} if is_meeting else None
+            )
+            tokens += draft_tokens
+            steps.append({"step": "draft", "detail": f"{len(draft)} chars", "success": len(draft) > 0})
+
+            # STEP 4: Validation
+            is_valid, issues, val_tokens = await ai_service.validate_draft(draft, test_email, thread_context=[])
+            tokens += val_tokens
+            steps.append({"step": "validate", "detail": f"{'Passed' if is_valid else 'Failed'}", "success": is_valid})
+
+            # Determine persona used
+            persona_used = variant.persona_override if variant.persona_override is not None else "(default)"
+
+            # Determine KB count
+            if variant.kb_ids is not None:
+                kb_count = len(variant.kb_ids)
+            else:
+                all_kb = await db.knowledge_base.count_documents({"user_id": user_id, "is_active": True})
+                kb_count = all_kb
+
+            results.append(ReplayResult(
+                label=variant.label,
+                persona_used=persona_used,
+                kb_count=kb_count,
+                intent_name=intent_doc.get('name', 'Unknown') if intent_doc else 'Unknown',
+                intent_confidence=round(confidence, 2),
+                is_meeting=is_meeting,
+                meeting_confidence=round(meeting_conf, 2),
+                draft=draft,
+                draft_length=len(draft),
+                is_valid=is_valid,
+                validation_issues=issues or [],
+                processing_steps=steps,
+                tokens_used=tokens
+            ))
+
+        except HTTPException:
+            raise
+        except Exception as e:
+            results.append(ReplayResult(
+                label=variant.label,
+                persona_used=variant.persona_override or "(default)",
+                kb_count=0,
+                intent_name="Error",
+                intent_confidence=0.0,
+                is_meeting=False,
+                meeting_confidence=0.0,
+                draft=f"Error: {str(e)}",
+                draft_length=0,
+                is_valid=False,
+                validation_issues=[str(e)],
+                processing_steps=[{"step": "error", "detail": str(e), "success": False}],
+                tokens_used=0
+            ))
+
+    return ReplayCompareResponse(
+        email_subject=request.subject,
+        email_from=request.from_email,
+        results=results
+    )

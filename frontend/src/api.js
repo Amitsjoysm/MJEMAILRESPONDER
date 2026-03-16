@@ -695,6 +695,16 @@ class API {
     const response = await this.axios.get('/test-session/scenarios');
     return response.data;
   }
+
+  async getCompareOptions() {
+    const response = await this.axios.get('/test-session/compare-options');
+    return response.data;
+  }
+
+  async replayAndCompare(data) {
+    const response = await this.axios.post('/test-session/replay', data);
+    return response.data;
+  }
 }
 
 export default new API();

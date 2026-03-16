@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import API from '../api';
+import ReplayCompare from './ReplayCompare';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -419,6 +420,17 @@ const TestEmail = () => {
                       </button>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {/* Replay & Compare */}
+              {conv.length > 0 && conv[0] && (
+                <div className="mt-4 pt-4 border-t" data-testid="replay-compare-area">
+                  <ReplayCompare email={{
+                    from_email: conv[0].from || formData.from_email,
+                    subject: conv[0].subject || formData.subject,
+                    body: conv[0].body || formData.body
+                  }} />
                 </div>
               )}
 

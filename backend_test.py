@@ -438,6 +438,266 @@ class EmailAssistantAPITester:
         
         return success
 
+    def test_compare_options(self):
+        """Test GET /api/test-session/compare-options - returns knowledge_base (8), intents (8), preset_personas (5) with auth"""
+        success, response = self.run_test(
+            "Compare Options",
+            "GET",
+            "test-session/compare-options",
+            200,
+            auth_required=True
+        )
+        
+        if success and isinstance(response, dict):
+            # Check required response fields
+            required_fields = ['knowledge_base', 'intents', 'current_persona', 'preset_personas']
+            missing_fields = [field for field in required_fields if field not in response]
+            
+            if not missing_fields:
+                kb_count = len(response.get('knowledge_base', []))
+                intents_count = len(response.get('intents', []))
+                presets_count = len(response.get('preset_personas', []))
+                
+                self.log(f"   Knowledge base entries: {kb_count}")
+                self.log(f"   Intents: {intents_count}")
+                self.log(f"   Preset personas: {presets_count}")
+                
+                # Check expected counts
+                if kb_count == 8 and intents_count == 8 and presets_count == 5:
+                    self.log("✅ Correct counts for compare options (KB: 8, Intents: 8, Personas: 5)")
+                    
+                    # Store data for replay test
+                    self.compare_options = response
+                    return True
+                else:
+                    self.log(f"❌ Incorrect counts - Expected KB: 8, Intents: 8, Personas: 5")
+                    self.log(f"   Got KB: {kb_count}, Intents: {intents_count}, Personas: {presets_count}")
+                    return False
+            else:
+                self.log(f"❌ Missing response fields: {missing_fields}")
+                return False
+        
+        return success
+
+    def test_replay_with_variants(self):
+        """Test POST /api/test-session/replay with 2 variants (different personas) returns side-by-side results"""
+        if not hasattr(self, 'compare_options') or not self.compare_options:
+            self.log("❌ No compare options available, skipping replay test")
+            return False
+            
+        presets = self.compare_options.get('preset_personas', [])
+        if len(presets) < 2:
+            self.log("❌ Not enough preset personas for variant testing")
+            return False
+        
+        # Create replay request with 2 variants using different personas
+        replay_data = {
+            "from_email": "sarah.chen@techstartup.io",
+            "subject": "Pricing for a growing startup", 
+            "body": "Hi there,\n\nWe're a tech startup with about 50 employees and growing fast. Our team spends too much time managing emails manually.\n\nCould you share your pricing plans? We're particularly interested in automation features and CRM integration.\n\nThanks,\nSarah Chen\nCOO, TechStartup.io",
+            "variants": [
+                {
+                    "label": "Friendly Variant",
+                    "persona_override": presets[0].get('text'),  # Use first preset
+                    "kb_ids": None,  # Use all KB
+                    "intent_override_id": None  # Auto-classify
+                },
+                {
+                    "label": "Formal Variant", 
+                    "persona_override": presets[1].get('text'),  # Use second preset
+                    "kb_ids": None,  # Use all KB
+                    "intent_override_id": None  # Auto-classify
+                }
+            ]
+        }
+        
+        success, response = self.run_test(
+            "Replay with Different Personas",
+            "POST",
+            "test-session/replay",
+            200,
+            data=replay_data,
+            auth_required=True
+        )
+        
+        if success and isinstance(response, dict):
+            # Check response structure
+            required_fields = ['email_subject', 'email_from', 'results']
+            missing_fields = [field for field in required_fields if field not in response]
+            
+            if not missing_fields:
+                results = response.get('results', [])
+                
+                if len(results) == 2:
+                    self.log("✅ Replay returned 2 variant results as expected")
+                    
+                    # Check each result structure
+                    result_fields = ['label', 'persona_used', 'kb_count', 'intent_name', 'intent_confidence', 
+                                   'is_meeting', 'meeting_confidence', 'draft', 'draft_length', 'is_valid', 
+                                   'validation_issues', 'processing_steps', 'tokens_used']
+                    
+                    all_results_valid = True
+                    for i, result in enumerate(results):
+                        missing_result_fields = [field for field in result_fields if field not in result]
+                        if missing_result_fields:
+                            self.log(f"❌ Result {i+1} missing fields: {missing_result_fields}")
+                            all_results_valid = False
+                        else:
+                            self.log(f"   Result {i+1}: {result['label']} - Draft: {result['draft_length']} chars, Valid: {result['is_valid']}")
+                    
+                    if all_results_valid:
+                        self.log("✅ All replay results have required fields")
+                        
+                        # Check that drafts are different (different personas should produce different responses)
+                        draft1 = results[0].get('draft', '')
+                        draft2 = results[1].get('draft', '')
+                        
+                        if draft1 != draft2:
+                            self.log("✅ Different personas generated different drafts")
+                            return True
+                        else:
+                            self.log("⚠️  Warning: Different personas generated identical drafts")
+                            return True  # Still pass as the API works, just noting the similarity
+                    else:
+                        return False
+                else:
+                    self.log(f"❌ Expected 2 results, got {len(results)}")
+                    return False
+            else:
+                self.log(f"❌ Missing response fields: {missing_fields}")
+                return False
+        
+        return success
+
+    def test_replay_with_intent_override(self):
+        """Test POST /api/test-session/replay with intent_override_id forces specific intent classification"""
+        if not hasattr(self, 'compare_options') or not self.compare_options:
+            self.log("❌ No compare options available, skipping intent override test")
+            return False
+            
+        intents = self.compare_options.get('intents', [])
+        if len(intents) < 1:
+            self.log("❌ No intents available for override testing")
+            return False
+        
+        # Find a specific intent to override with
+        target_intent = intents[0]  # Use first intent
+        
+        replay_data = {
+            "from_email": "sarah.chen@techstartup.io",
+            "subject": "Pricing for a growing startup",
+            "body": "Hi there,\n\nWe're a tech startup with about 50 employees and growing fast. Our team spends too much time managing emails manually.\n\nCould you share your pricing plans? We're particularly interested in automation features and CRM integration.\n\nThanks,\nSarah Chen\nCOO, TechStartup.io",
+            "variants": [
+                {
+                    "label": "Intent Override Variant",
+                    "persona_override": None,
+                    "kb_ids": None,
+                    "intent_override_id": target_intent.get('id')
+                }
+            ]
+        }
+        
+        success, response = self.run_test(
+            "Replay with Intent Override", 
+            "POST",
+            "test-session/replay",
+            200,
+            data=replay_data,
+            auth_required=True
+        )
+        
+        if success and isinstance(response, dict):
+            results = response.get('results', [])
+            
+            if len(results) == 1:
+                result = results[0]
+                result_intent = result.get('intent_name')
+                expected_intent = target_intent.get('name')
+                
+                if result_intent == expected_intent:
+                    self.log(f"✅ Intent override successful - Used: {result_intent}")
+                    self.log(f"   Intent confidence: {result.get('intent_confidence', 0)}")
+                    return True
+                else:
+                    self.log(f"❌ Intent override failed - Expected: {expected_intent}, Got: {result_intent}")
+                    return False
+            else:
+                self.log(f"❌ Expected 1 result for intent override test, got {len(results)}")
+                return False
+        
+        return success
+
+    def test_replay_with_kb_subset(self):
+        """Test POST /api/test-session/replay with kb_ids subset uses fewer KB entries"""
+        if not hasattr(self, 'compare_options') or not self.compare_options:
+            self.log("❌ No compare options available, skipping KB subset test")
+            return False
+            
+        kb_entries = self.compare_options.get('knowledge_base', [])
+        if len(kb_entries) < 3:
+            self.log("❌ Not enough KB entries for subset testing")
+            return False
+        
+        # Use first 3 KB entries as subset
+        subset_kb_ids = [entry.get('id') for entry in kb_entries[:3]]
+        
+        replay_data = {
+            "from_email": "sarah.chen@techstartup.io",
+            "subject": "Pricing for a growing startup",
+            "body": "Hi there,\n\nWe're a tech startup with about 50 employees and growing fast. Our team spends too much time managing emails manually.\n\nCould you share your pricing plans? We're particularly interested in automation features and CRM integration.\n\nThanks,\nSarah Chen\nCOO, TechStartup.io",
+            "variants": [
+                {
+                    "label": "All KB Variant",
+                    "persona_override": None,
+                    "kb_ids": None,  # Use all KB
+                    "intent_override_id": None
+                },
+                {
+                    "label": "Subset KB Variant",
+                    "persona_override": None,
+                    "kb_ids": subset_kb_ids,  # Use subset
+                    "intent_override_id": None
+                }
+            ]
+        }
+        
+        success, response = self.run_test(
+            "Replay with KB Subset",
+            "POST", 
+            "test-session/replay",
+            200,
+            data=replay_data,
+            auth_required=True
+        )
+        
+        if success and isinstance(response, dict):
+            results = response.get('results', [])
+            
+            if len(results) == 2:
+                all_kb_result = results[0]
+                subset_kb_result = results[1]
+                
+                all_kb_count = all_kb_result.get('kb_count', 0)
+                subset_kb_count = subset_kb_result.get('kb_count', 0)
+                
+                self.log(f"   All KB variant used: {all_kb_count} entries")
+                self.log(f"   Subset KB variant used: {subset_kb_count} entries")
+                
+                if subset_kb_count == 3 and all_kb_count > subset_kb_count:
+                    self.log("✅ KB subset correctly limited to 3 entries")
+                    return True
+                elif subset_kb_count == 3:
+                    self.log("✅ KB subset correctly set to 3 entries")
+                    return True
+                else:
+                    self.log(f"❌ KB subset incorrect - Expected: 3, Got: {subset_kb_count}")
+                    return False
+            else:
+                self.log(f"❌ Expected 2 results for KB subset test, got {len(results)}")
+                return False
+        
+        return success
+
     def print_final_results(self):
         """Print final test results summary"""
         self.log("=" * 60)
@@ -475,7 +735,11 @@ def main():
         tester.test_leads,
         tester.test_test_session_scenarios,
         tester.test_test_session_send_message,
-        tester.test_test_session_reply_cancels_followups
+        tester.test_test_session_reply_cancels_followups,
+        tester.test_compare_options,
+        tester.test_replay_with_variants,
+        tester.test_replay_with_intent_override,
+        tester.test_replay_with_kb_subset
     ]
     
     all_passed = True

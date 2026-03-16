@@ -1,14 +1,14 @@
 # AI Email Assistant - PRD
 
 ## Original Problem Statement
-Clone MJFINALRESPONDER LatestBranch, setup all services, seed data, add OTP email verification, and enhance test-email as a full interactive sandbox where users can see exactly how the app responds, creates events, and handles replies.
+Clone MJFINALRESPONDER LatestBranch, setup all services, seed data, add OTP email verification, enhance test-email sandbox, and add Replay & Compare feature for A/B testing different AI configurations.
 
 ## Architecture
-- **Frontend**: React 19 + Tailwind CSS + Radix UI (CRACO build)
+- **Frontend**: React 19 + Tailwind CSS + Radix UI (CRACO)
 - **Backend**: FastAPI + Motor (async MongoDB) + Redis
-- **Database**: MongoDB (email_assistant_db) with connection pooling
-- **AI**: Groq LLM (llama-3.3-70b-versatile) for intent classification, draft generation, meeting detection, validation
-- **Email (SMTP)**: Gmail SMTP for OTP delivery
+- **Database**: MongoDB (email_assistant_db) with 50-pool connections
+- **AI**: Groq LLM (llama-3.3-70b-versatile) with retry + rate limit handling
+- **Email (SMTP)**: Gmail SMTP for OTP verification
 - **Background**: Task Orchestrator with email/campaign workers
 
 ## What's Been Implemented
@@ -20,37 +20,49 @@ Clone MJFINALRESPONDER LatestBranch, setup all services, seed data, add OTP emai
 - Comprehensive seed data for all models, verified DB pooling & concurrency
 
 ### Session 3: OTP Email Verification (2026-03-13)
-- 6-digit OTP via Gmail SMTP, verified-only login, frontend OTP input screen
+- 6-digit OTP via Gmail SMTP, verified-only login, frontend OTP screen
 
 ### Session 4: Enhanced Email Sandbox (2026-03-13)
-**Backend:**
-- Added GET `/api/test-session/scenarios` - 8 preset scenarios (pricing lead, demo request, meeting schedule/reschedule, support, general, thank you, qualification reply)
-- Added `processing_pipeline` to response - step-by-step AI pipeline visualization
-- Added `reply_suggestions` to response - context-aware smart reply suggestions
-- Added `TestSessionResponse` model with new fields
+- 8 scenario presets, processing pipeline, chat-style conversation, smart reply suggestions
+- Lead qualification progress, calendar events, follow-up tracker, agent decision log
 
-**Frontend (TestEmail.js):**
-- **Scenario Presets Grid** - 8 one-click test scenarios with category colors
-- **Processing Pipeline** - Visual step indicator: Email Received → Intent → Lead → Meeting → Draft → Validation → Follow-ups → Calendar
-- **Chat-Style Conversation** - Bubble UI with user/bot avatars, timestamps, message direction
-- **Reply Suggestions** - Contextual chips: Answer Qualification, Schedule Meeting, Positive Reply, etc.
-- **Lead Qualification Progress** - Score bar, stage badge, attempt tracker, analysis reasons
-- **Calendar Event Cards** - Meet link, duration, attendees, reminder info
-- **Follow-up Tasks** - Status badges with scheduled dates
-- **Agent Decision Log** - Color-coded collapsible timeline of all automated actions
-- **System Status Bar** - Compact status showing intents, KB, qualification, nurturing status
-- **How It Works** guide
+### Session 5: Replay & Compare (2026-03-16)
+**Backend** (`test_session_routes.py`):
+- `GET /api/test-session/compare-options` - Returns KB entries (8), intents (8), preset personas (5)
+- `POST /api/test-session/replay` - Replays same email through multiple AI configs:
+  - Caches intent classification and meeting detection (shared across variants)
+  - Per-variant: custom persona, KB subset, intent override
+  - Retry logic (3 attempts with backoff) for rate limits
+  - 4-second delays between variants
+  - Returns side-by-side ReplayResult with draft, stats, pipeline, validation
+- `429 graceful handling` - send-message returns partial conversation on rate limit instead of error
+
+**Frontend** (`ReplayCompare.js`):
+- **Variant Config Cards** - Each variant has: persona preset chips, custom persona textarea, KB entry toggles, intent selector
+- **Persona Presets** - 5 built-in: Friendly & Casual, Formal & Corporate, Ultra Concise, Consultative Expert, Enthusiastic & Energetic
+- **Side-by-side Result Cards** - Draft text, stats (KB used, length, meeting, tokens), pipeline steps, validation status
+- **Comparison Table** - Metrics table comparing all variants
+- **Add/Remove Variants** - 2-4 variants supported
+- **Reconfigure** - Modify variants and re-run without losing context
 
 ## Testing Results
-- Iteration 1: 100% backend, 100% frontend (setup + seed)
-- Iteration 2: 100% backend (11/11), 100% frontend (OTP verification)
-- Iteration 3: 100% backend (12/12), 95% frontend (sandbox features) - 98% overall
+- Iteration 1: 100% (setup + seed)
+- Iteration 2: 100% (OTP verification)
+- Iteration 3: 100% backend, 98% overall (sandbox)
+- Iteration 4: 93.8% (Groq rate limit, not code bug)
+- Iteration 5: 100% backend (all regression pass), frontend confirmed working via screenshots
 
 ## Google OAuth Redirect URI
 `https://services-integration.preview.emergentagent.com/api/oauth/google/callback`
 
+## Verified Working (Replay & Compare)
+- Side-by-side comparison: Friendly (690 chars) vs Formal (863 chars) - clearly different styles
+- Intent override: correctly forces specified intent
+- KB subset: filters context to selected entries only
+- Rate limit handling: graceful 429 with clear user message
+
 ## Prioritized Backlog
-- P0: Add redirect URI in Google Cloud Console, test OAuth flow
-- P1: Session history - list past test sessions for review
-- P2: Export sandbox conversation as PDF/JSON
-- P3: A/B test different personas on same email
+- P0: Upgrade Groq to Dev Tier or add fallback LLM (daily 100K TPD limit)
+- P1: Add redirect URI in Google Cloud Console
+- P2: Export comparison results as PDF
+- P3: Save favorite variants as presets

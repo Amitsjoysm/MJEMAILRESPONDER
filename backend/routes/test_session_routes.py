@@ -597,6 +597,45 @@ async def send_test_message(
     except Exception as e:
         import traceback
         error_trace = traceback.format_exc()
+        
+        # On rate limit, return partial result with the received email visible
+        if "429" in str(e):
+            # Build minimal session with just the inbound email
+            if 'session_id' in dir() and session_id:
+                inbound_msg = {
+                    "direction": "inbound",
+                    "from": request.from_email,
+                    "to": "you",
+                    "subject": request.subject,
+                    "body": request.body,
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                }
+                rate_limit_msg = {
+                    "direction": "outbound",
+                    "from": "AI Assistant",
+                    "to": request.from_email,
+                    "subject": f"Re: {request.subject}",
+                    "body": "AI API rate limit reached. The daily token quota has been exhausted. Please try again later when the quota resets.",
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                }
+                return TestSessionResponse(
+                    session_id=session_id,
+                    conversation_history=[inbound_msg, rate_limit_msg],
+                    follow_ups=[],
+                    lead_info=None,
+                    calendar_events=[],
+                    agent_actions=[{
+                        "timestamp": datetime.now(timezone.utc).isoformat(),
+                        "action": "rate_limited",
+                        "details": {"error": "AI API daily token quota exhausted", "retry_after": "Wait for quota reset"}
+                    }],
+                    summary={"total_messages": 2, "active_followups": 0, "cancelled_followups": 0, "calendar_events": 0, "lead_stage": None, "lead_score": None},
+                    reply_suggestions=[],
+                    processing_pipeline=[
+                        {"step_id": "receive", "label": "Email Received", "detail": f"From {request.from_email}", "success": True},
+                        {"step_id": "rate_limit", "label": "Rate Limited", "detail": "AI API quota exhausted", "success": False}
+                    ]
+                )
         raise HTTPException(status_code=500, detail=f"Test session error: {str(e)}")
 
 @router.delete("/session/{session_id}")

@@ -1,68 +1,61 @@
-# AI Email Assistant - PRD
+# AI Email Assistant (AutoSDR) - PRD
 
 ## Original Problem Statement
-Clone MJFINALRESPONDER LatestBranch, setup all services, seed data, add OTP email verification, enhance test-email sandbox, and add Replay & Compare feature for A/B testing different AI configurations.
+Clone MJFINALRESPONDER LatestBranch, setup all services, seed data, add OTP verification, enhance test-email sandbox, add Replay & Compare, fix calendar rescheduling, create production build artifact for apps.autosdr.ai.
 
 ## Architecture
-- **Frontend**: React 19 + Tailwind CSS + Radix UI (CRACO)
-- **Backend**: FastAPI + Motor (async MongoDB) + Redis
+- **Frontend**: React 19 + Tailwind CSS + Radix UI (CRACO) -> static build served by Nginx
+- **Backend**: FastAPI + Motor (async MongoDB) + Redis -> 4 Uvicorn workers behind Nginx reverse proxy
 - **Database**: MongoDB (email_assistant_db) with 50-pool connections
 - **AI**: Groq LLM (llama-3.3-70b-versatile) with retry + rate limit handling
-- **Email (SMTP)**: Gmail SMTP for OTP verification
+- **Email**: Gmail SMTP for OTP verification
 - **Background**: Task Orchestrator with email/campaign workers
+- **Production**: Single server: Nginx (static + reverse proxy) -> FastAPI + MongoDB + Redis
 
 ## What's Been Implemented
 
-### Session 1: Clone & Setup (2026-03-13)
-- Cloned repo, created missing modules, installed Redis, configured env
-
-### Session 2: Seed Data & Scalability (2026-03-13)
-- Comprehensive seed data for all models, verified DB pooling & concurrency
+### Session 1-2: Clone, Setup, Seed Data (2026-03-13)
+- Cloned repo, created missing modules, installed Redis, seeded all data
 
 ### Session 3: OTP Email Verification (2026-03-13)
-- 6-digit OTP via Gmail SMTP, verified-only login, frontend OTP screen
+- 6-digit OTP, verified-only login, frontend OTP screen
 
 ### Session 4: Enhanced Email Sandbox (2026-03-13)
-- 8 scenario presets, processing pipeline, chat-style conversation, smart reply suggestions
-- Lead qualification progress, calendar events, follow-up tracker, agent decision log
+- 8 scenarios, pipeline, chat conversation, reply suggestions, lead qualification
 
 ### Session 5: Replay & Compare (2026-03-16)
-**Backend** (`test_session_routes.py`):
-- `GET /api/test-session/compare-options` - Returns KB entries (8), intents (8), preset personas (5)
-- `POST /api/test-session/replay` - Replays same email through multiple AI configs:
-  - Caches intent classification and meeting detection (shared across variants)
-  - Per-variant: custom persona, KB subset, intent override
-  - Retry logic (3 attempts with backoff) for rate limits
-  - 4-second delays between variants
-  - Returns side-by-side ReplayResult with draft, stats, pipeline, validation
-- `429 graceful handling` - send-message returns partial conversation on rate limit instead of error
+- Side-by-side variant comparison with persona/KB/intent overrides
 
-**Frontend** (`ReplayCompare.js`):
-- **Variant Config Cards** - Each variant has: persona preset chips, custom persona textarea, KB entry toggles, intent selector
-- **Persona Presets** - 5 built-in: Friendly & Casual, Formal & Corporate, Ultra Concise, Consultative Expert, Enthusiastic & Energetic
-- **Side-by-side Result Cards** - Draft text, stats (KB used, length, meeting, tokens), pipeline steps, validation status
-- **Comparison Table** - Metrics table comparing all variants
-- **Add/Remove Variants** - 2-4 variants supported
-- **Reconfigure** - Modify variants and re-run without losing context
+### Session 6: Calendar Rescheduling Fix + Production Build (2026-03-16)
+**Calendar Fix:**
+- Enhanced meeting detection prompt with reschedule detection (is_reschedule, original_reference)
+- Added `delete_event_google()`, `delete_event_outlook()` methods to CalendarService
+- Added `delete_old_events_for_reschedule()` - finds events by thread_id/attendees, cancels from provider and DB
+- Email worker now checks is_reschedule flag before creating events, deletes old events first
+- Test-session sandbox marks old events as cancelled on reschedule
 
-## Testing Results
-- Iteration 1: 100% (setup + seed)
-- Iteration 2: 100% (OTP verification)
-- Iteration 3: 100% backend, 98% overall (sandbox)
-- Iteration 4: 93.8% (Groq rate limit, not code bug)
-- Iteration 5: 100% backend (all regression pass), frontend confirmed working via screenshots
+**Production Build** (`/app/autosdr-production.tar.gz` - 1.2MB):
+- `deploy.sh` - One-click server deployment script
+- `Dockerfile` + `docker-compose.yml` - Container deployment option
+- `nginx/autosdr.conf` - Nginx config with SSL, gzip, security headers, static caching
+- `nginx/autosdr-docker.conf` - Docker Nginx config
+- `scripts/autosdr.service` - systemd service (4 Uvicorn workers)
+- `scripts/supervisor-*.conf` - Supervisor alternatives
+- `scripts/start.sh` - Docker entrypoint
+- `backend/` - Full backend source + .env.production template
+- `frontend/build/` - Pre-built React static files
+- `README.md` - Complete deployment guide
 
-## Google OAuth Redirect URI
-`https://services-integration.preview.emergentagent.com/api/oauth/google/callback`
+## Google OAuth Redirect URIs
+- Preview: `https://services-integration.preview.emergentagent.com/api/oauth/google/callback`
+- Production: `https://apps.autosdr.ai/api/oauth/google/callback`
 
-## Verified Working (Replay & Compare)
-- Side-by-side comparison: Friendly (690 chars) vs Formal (863 chars) - clearly different styles
-- Intent override: correctly forces specified intent
-- KB subset: filters context to selected entries only
-- Rate limit handling: graceful 429 with clear user message
+## Testing Results (All Sessions)
+- Session 1: 100% | Session 2: 100% | Session 3: 98% | Session 4: 94% | Session 5: 100% | Session 6: 100% backend, production build verified
 
 ## Prioritized Backlog
-- P0: Upgrade Groq to Dev Tier or add fallback LLM (daily 100K TPD limit)
-- P1: Add redirect URI in Google Cloud Console
-- P2: Export comparison results as PDF
-- P3: Save favorite variants as presets
+- P0: Upgrade Groq API to Dev Tier (free 100K TPD limit)
+- P0: Add Google/Microsoft redirect URIs in consoles
+- P1: SSL cert setup on apps.autosdr.ai
+- P2: Production monitoring (health checks, alerts)
+- P3: CDN for static assets

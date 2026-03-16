@@ -476,6 +476,24 @@ async def process_email(email_id: str):
                     meeting_details['conflicts'] = conflict_details
                 
                 # Create event even if there are conflicts (user can resolve)
+                # RESCHEDULE: Delete old events if this is a reschedule
+                is_reschedule = meeting_details.get('is_reschedule', False)
+                deleted_events = []
+                if is_reschedule:
+                    deleted_events = await calendar_service.delete_old_events_for_reschedule(
+                        user_id=email.user_id,
+                        from_email=email.from_email,
+                        thread_id=email.thread_id,
+                        provider=provider
+                    )
+                    if deleted_events:
+                        await add_action(email_id, "old_events_cancelled", {
+                            "count": len(deleted_events),
+                            "events": deleted_events,
+                            "reason": "Meeting rescheduled"
+                        })
+                        logger.info(f"Cancelled {len(deleted_events)} old events for rescheduled meeting (email {email.id})")
+
                 # Create event based on provider type
                 if provider.provider == 'google':
                     event_result = await calendar_service.create_event_google(provider, meeting_details)

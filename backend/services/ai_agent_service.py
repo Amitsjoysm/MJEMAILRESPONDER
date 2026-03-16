@@ -408,7 +408,10 @@ Analyze this email and determine which intent best matches what the sender is as
             details = data.get('details')
             
             if is_meeting:
-                logger.info(f"âœ“ Meeting detected with confidence {confidence}: {details.get('title', 'Untitled')}")
+                logger.info(f"Meeting detected with confidence {confidence}: {details.get('title', 'Untitled')}")
+                if details:
+                    details['is_reschedule'] = data.get('is_reschedule', False)
+                    details['original_reference'] = data.get('original_reference')
             
             return is_meeting, confidence, details
             
@@ -488,6 +491,8 @@ Respond in JSON format:
 {{
   "is_meeting": true/false,
   "confidence": 0.0-1.0,
+  "is_reschedule": true/false,
+  "original_reference": "original meeting title or time if rescheduling",
   "details": {{
     "title": "Meeting title",
     "start_time": "2025-01-15T14:00:00",
@@ -499,7 +504,14 @@ Respond in JSON format:
   }}
 }}
 
-If no clear meeting detected, set is_meeting to false and confidence to 0.0."""
+If no clear meeting detected, set is_meeting to false and confidence to 0.0.
+
+RESCHEDULE DETECTION:
+- If the email mentions "reschedule", "change time", "move meeting", "different time", "postpone", "can't make it":
+  - Set "is_reschedule": true
+  - Include "original_reference" with any mentioned original time or event title
+  - Include new proposed time in "details"
+  - If thread context has a previous meeting, reference it"""
     
     # ============================================================================
     # DRAFT GENERATION

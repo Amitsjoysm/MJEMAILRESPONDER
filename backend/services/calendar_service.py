@@ -474,4 +474,93 @@ Your Email Assistant
         except Exception as e:
             logger.error(f"Error sending reminder: {e}")
 
+    async def delete_event_google(self, provider: CalendarProvider, event_id: str) -> bool:
+        """Delete a calendar event from Google Calendar"""
+        try:
+            provider = await self.ensure_token_valid(provider)
+            creds = Credentials(
+                token=provider.access_token,
+                refresh_token=provider.refresh_token,
+                token_uri="https://oauth2.googleapis.com/token",
+                client_id=config.GOOGLE_CLIENT_ID,
+                client_secret=config.GOOGLE_CLIENT_SECRET
+            )
+            service = build('calendar', 'v3', credentials=creds)
+            service.events().delete(calendarId='primary', eventId=event_id).execute()
+            logger.info(f"Deleted Google Calendar event: {event_id}")
+            return True
+        except Exception as e:
+            logger.error(f"Error deleting Google Calendar event {event_id}: {e}")
+            return False
+
+    async def delete_event_outlook(self, provider: CalendarProvider, event_id: str) -> bool:
+        """Delete a calendar event from Outlook Calendar"""
+        try:
+            provider = await self.ensure_token_valid_outlook(provider)
+            import httpx
+            headers = {
+                'Authorization': f'Bearer {provider.access_token}',
+                'Content-Type': 'application/json'
+            }
+            async with httpx.AsyncClient() as client:
+                response = await client.delete(
+                    f'https://graph.microsoft.com/v1.0/me/events/{event_id}',
+                    headers=headers
+                )
+                if response.status_code in (200, 204):
+                    logger.info(f"Deleted Outlook Calendar event: {event_id}")
+                    return True
+                else:
+                    logger.error(f"Failed to delete Outlook event: {response.status_code}")
+                    return False
+        except Exception as e:
+            logger.error(f"Error deleting Outlook Calendar event {event_id}: {e}")
+            return False
+
+    async def delete_old_events_for_reschedule(self, user_id: str, from_email: str, thread_id: str = None, provider: CalendarProvider = None) -> list:
+        """
+        Find and delete old calendar events when a meeting is rescheduled.
+        Matches by thread_id (best), or by attendee email + user_id.
+        Returns list of deleted event dicts.
+        """
+        deleted = []
+        query = {"user_id": user_id, "status": {"$ne": "cancelled"}}
+
+        if thread_id:
+            query["thread_id"] = thread_id
+        else:
+            query["attendees"] = from_email
+
+        old_events = await self.db.calendar_events.find(query).to_list(20)
+
+        for ev in old_events:
+            event_id = ev.get('event_id')
+            if not event_id:
+                continue
+
+            # Delete from calendar provider
+            if provider:
+                if provider.provider == 'google':
+                    await self.delete_event_google(provider, event_id)
+                elif provider.provider == 'microsoft':
+                    await self.delete_event_outlook(provider, event_id)
+
+            # Mark as cancelled in DB
+            await self.db.calendar_events.update_one(
+                {"id": ev.get('id')},
+                {"$set": {
+                    "status": "cancelled",
+                    "cancelled_reason": "rescheduled",
+                    "cancelled_at": datetime.now(timezone.utc).isoformat()
+                }}
+            )
+            deleted.append({
+                "event_id": event_id,
+                "title": ev.get('title'),
+                "start_time": ev.get('start_time')
+            })
+            logger.info(f"Cancelled old event {event_id} (rescheduled) for user {user_id}")
+
+        return deleted
+
 import uuid

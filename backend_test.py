@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """
-Backend API Testing for AI Email Assistant
-Testing specific endpoints mentioned in review request
+Backend API Testing - AutoSDR Production Regression Testing
+Testing all regression endpoints mentioned in review request
 """
 
 import requests
 import sys
+import json
 from datetime import datetime
 
 class EmailAssistantAPITester:
@@ -16,10 +17,80 @@ class EmailAssistantAPITester:
         self.tests_run = 0
         self.tests_passed = 0
         self.test_results = []
+        self.session = requests.Session()
+        self.session.headers.update({
+            'Content-Type': 'application/json',
+            'User-Agent': 'AutoSDR-Testing-Agent/1.0'
+        })
 
     def log(self, message, level="INFO"):
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         print(f"[{timestamp}] {level}: {message}")
+
+    def log_result(self, test_name, success, message, response_data=None):
+        """Log test result with standardized format"""
+        result = {
+            'test': test_name,
+            'success': success,
+            'message': message,
+            'timestamp': datetime.now().isoformat(),
+            'response_data': response_data
+        }
+        self.test_results.append(result)
+        
+        status = "✅ PASS" if success else "❌ FAIL"
+        print(f"{status} {test_name}: {message}")
+        
+        self.tests_run += 1
+        if success:
+            self.tests_passed += 1
+
+    def test_api_call(self, method, endpoint, expected_status, data=None, use_auth=False, description=""):
+        """Generic API test method with improved error handling"""
+        url = f"{self.api_base}/{endpoint}"
+        
+        headers = {}
+        if use_auth and self.token:
+            headers['Authorization'] = f'Bearer {self.token}'
+        
+        try:
+            if method.upper() == 'GET':
+                response = self.session.get(url, headers=headers, timeout=15)
+            elif method.upper() == 'POST':
+                response = self.session.post(url, json=data, headers=headers, timeout=15)
+            else:
+                raise ValueError(f"Unsupported method: {method}")
+                
+            success = response.status_code == expected_status
+            
+            if success:
+                try:
+                    response_json = response.json()
+                    message = f"Status: {response.status_code}"
+                    
+                    # Add count information if response is a list
+                    if isinstance(response_json, list):
+                        message += f", Count: {len(response_json)}"
+                    elif isinstance(response_json, dict):
+                        if 'message' in response_json:
+                            message += f", Message: {response_json['message']}"
+                        if 'data' in response_json and isinstance(response_json['data'], list):
+                            message += f", Count: {len(response_json['data'])}"
+                    
+                    return success, response_json, message
+                except:
+                    return success, response.text, f"Status: {response.status_code}, Response: {response.text[:100]}"
+            else:
+                error_msg = f"Expected {expected_status}, got {response.status_code}"
+                try:
+                    error_detail = response.json()
+                    error_msg += f", Error: {error_detail.get('detail', response.text[:100])}"
+                except:
+                    error_msg += f", Response: {response.text[:100]}"
+                return False, None, error_msg
+                
+        except Exception as e:
+            return False, None, f"Exception: {str(e)}"
 
     def run_test(self, name, method, endpoint, expected_status, data=None, auth_required=False):
         """Run a single API test"""

@@ -1,0 +1,1107 @@
+{
+  "test_run": {
+    "timestamp": "2026-03-16T06:15:11.534035",
+    "backend_url": "https://services-integration.preview.emergentagent.com",
+    "total_tests": 12,
+    "passed_tests": 10,
+    "failed_tests": 2,
+    "success_rate": "83.3%"
+  },
+  "test_results": [
+    {
+      "test": "REGRESSION: GET /api/health returns healthy",
+      "success": true,
+      "message": "Status: 200",
+      "timestamp": "2026-03-16T06:15:10.648581",
+      "response_data": {
+        "status": "healthy",
+        "timestamp": "2026-03-16T06:15:10.631604+00:00",
+        "service": "email-assistant-api"
+      }
+    },
+    {
+      "test": "REGRESSION: GET /api/health/workers shows orchestrator running and redis available",
+      "success": true,
+      "message": "Status: 200 - Orchestrator and Redis found",
+      "timestamp": "2026-03-16T06:15:10.701769",
+      "response_data": {
+        "status": "healthy",
+        "timestamp": "2026-03-16T06:15:10.685435+00:00",
+        "orchestrator": {
+          "running": true,
+          "active_tasks": 0,
+          "tasks_dispatched": 29,
+          "tasks_completed": 29,
+          "tasks_failed": 0,
+          "max_concurrent_users": 10,
+          "max_tasks_per_user": 3
+        },
+        "ai_concurrency": {
+          "active_calls": 0,
+          "total_calls": 0,
+          "total_errors": 0,
+          "total_retries": 0,
+          "max_concurrent": 5,
+          "per_user_limit": 2
+        },
+        "redis": {
+          "available": true
+        }
+      }
+    },
+    {
+      "test": "REGRESSION: Login (amits.joys@gmail.com / ij@123) returns access_token",
+      "success": true,
+      "message": "Status: 200, Token acquired",
+      "timestamp": "2026-03-16T06:15:11.050499",
+      "response_data": {
+        "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI4NjlkYTAwOC00NmY2LTRiMDAtYmQ1Ni04N2MzZTc5N2Y5ZDQiLCJleHAiOjE3NzQyNDY1MTF9.xvxAbxxcSn_fV57tdU532r-6yQmXfZJ6l3Y7ka-ErE8",
+        "token_type": "bearer",
+        "user": {
+          "id": "869da008-46f6-4b00-bd56-87c3e797f9d4",
+          "email": "amits.joys@gmail.com",
+          "full_name": "Amit S",
+          "quota": 100,
+          "quota_used": 0,
+          "quota_reset_date": "2026-03-13T10:13:08.713951+00:00",
+          "created_at": "2026-03-13T10:13:08.713961+00:00",
+          "role": "admin",
+          "is_active": true,
+          "hubspot_enabled": false,
+          "hubspot_connected": false,
+          "hubspot_portal_id": null,
+          "hubspot_auto_sync": false,
+          "global_lead_qualification_enabled": true,
+          "global_lead_nurturing_enabled": true,
+          "default_qualification_criteria_id": "52d015d4-22c6-4d2d-a8bb-b927d673c131",
+          "default_nurturing_config_id": "21754b08-6033-47b0-a0e8-4f1eaf83a3ed"
+        }
+      }
+    },
+    {
+      "test": "REGRESSION: GET /api/auth/me with token returns user profile",
+      "success": true,
+      "message": "Status: 200",
+      "timestamp": "2026-03-16T06:15:11.110011",
+      "response_data": {
+        "id": "869da008-46f6-4b00-bd56-87c3e797f9d4",
+        "email": "amits.joys@gmail.com",
+        "full_name": "Amit S",
+        "quota": 100,
+        "quota_used": 0,
+        "quota_reset_date": "2026-03-13T10:13:08.713951+00:00",
+        "created_at": "2026-03-13T10:13:08.713961+00:00",
+        "role": "admin",
+        "is_active": true,
+        "hubspot_enabled": false,
+        "hubspot_connected": false,
+        "hubspot_portal_id": null,
+        "hubspot_auto_sync": false,
+        "global_lead_qualification_enabled": true,
+        "global_lead_nurturing_enabled": true,
+        "default_qualification_criteria_id": "52d015d4-22c6-4d2d-a8bb-b927d673c131",
+        "default_nurturing_config_id": "21754b08-6033-47b0-a0e8-4f1eaf83a3ed"
+      }
+    },
+    {
+      "test": "REGRESSION: GET /api/intents returns 8",
+      "success": true,
+      "message": "Status: 200, Count: 8 - Expected count: 8 \u2713",
+      "timestamp": "2026-03-16T06:15:11.164931",
+      "response_data": [
+        {
+          "id": "c2b9554e-e9a1-4c95-9497-f43fce288b56",
+          "name": "Meeting Request",
+          "description": "Handle meeting scheduling requests",
+          "prompt": "You are responding to a meeting request. Be professional and accommodating. Suggest available times or confirm the proposed meeting time.",
+          "keywords": [
+            "meeting",
+            "schedule",
+            "meet",
+            "call",
+            "discussion",
+            "chat",
+            "catch up",
+            "sync",
+            "connect"
+          ],
+          "auto_send": true,
+          "priority": 10,
+          "is_inbound_lead": false,
+          "enable_lead_qualification": false,
+          "enable_lead_nurturing": false,
+          "is_active": true,
+          "created_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "3741ab8a-e2bc-4266-930f-2706f159cddc",
+          "name": "Meeting Reschedule",
+          "description": "Handle meeting rescheduling requests",
+          "prompt": "You are responding to a meeting reschedule request. Be understanding and flexible.",
+          "keywords": [
+            "reschedule",
+            "change meeting",
+            "different time",
+            "postpone",
+            "move meeting",
+            "another time"
+          ],
+          "auto_send": true,
+          "priority": 9,
+          "is_inbound_lead": false,
+          "enable_lead_qualification": false,
+          "enable_lead_nurturing": false,
+          "is_active": true,
+          "created_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "765b5749-a0a6-47fb-8aa7-81d0ea72fadf",
+          "name": "Support Request",
+          "description": "Handle support and help requests",
+          "prompt": "You are responding to a support request. Be helpful and empathetic. Acknowledge the issue and provide clear guidance.",
+          "keywords": [
+            "help",
+            "issue",
+            "problem",
+            "error",
+            "bug",
+            "not working",
+            "support",
+            "assistance"
+          ],
+          "auto_send": true,
+          "priority": 8,
+          "is_inbound_lead": false,
+          "enable_lead_qualification": false,
+          "enable_lead_nurturing": false,
+          "is_active": true,
+          "created_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "607e825a-cc1b-4028-9360-7e1eecc46243",
+          "name": "Demo Request",
+          "description": "Handle demo and trial requests (lead intent)",
+          "prompt": "You are responding to a demo request. Be enthusiastic and helpful. Offer to schedule a demo session.",
+          "keywords": [
+            "demo",
+            "trial",
+            "test",
+            "try",
+            "demonstration",
+            "preview",
+            "show me"
+          ],
+          "auto_send": true,
+          "priority": 8,
+          "is_inbound_lead": true,
+          "enable_lead_qualification": true,
+          "enable_lead_nurturing": true,
+          "is_active": true,
+          "created_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "771e98e1-893d-4b9f-9b6e-3ffccd14f449",
+          "name": "Pricing Request",
+          "description": "Handle pricing and cost inquiries (lead intent)",
+          "prompt": "You are responding to a pricing inquiry. Be clear and transparent. Reference the pricing knowledge base.",
+          "keywords": [
+            "pricing",
+            "price",
+            "cost",
+            "how much",
+            "fee",
+            "payment",
+            "plan",
+            "subscription"
+          ],
+          "auto_send": true,
+          "priority": 7,
+          "is_inbound_lead": true,
+          "enable_lead_qualification": true,
+          "enable_lead_nurturing": true,
+          "is_active": true,
+          "created_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "480bc40a-5c9a-4ab9-8280-8cd5b088a9fe",
+          "name": "General Inquiry",
+          "description": "Handle general questions and information requests",
+          "prompt": "You are responding to a general inquiry. Be informative and friendly.",
+          "keywords": [
+            "question",
+            "inquiry",
+            "information",
+            "tell me",
+            "explain",
+            "how does",
+            "what is"
+          ],
+          "auto_send": true,
+          "priority": 5,
+          "is_inbound_lead": false,
+          "enable_lead_qualification": false,
+          "enable_lead_nurturing": false,
+          "is_active": true,
+          "created_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "6550d239-aacd-4195-bbfc-8a449f40b365",
+          "name": "Thank You",
+          "description": "Handle thank you messages and positive feedback",
+          "prompt": "You are responding to a thank you message. Be warm and appreciative.",
+          "keywords": [
+            "thank",
+            "thanks",
+            "appreciate",
+            "grateful",
+            "awesome",
+            "great",
+            "excellent"
+          ],
+          "auto_send": true,
+          "priority": 4,
+          "is_inbound_lead": false,
+          "enable_lead_qualification": false,
+          "enable_lead_nurturing": false,
+          "is_active": true,
+          "created_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "1e0d419b-09ce-45a6-8354-7e384042e4d1",
+          "name": "Default Response",
+          "description": "Default response for emails that don't match any specific intent",
+          "prompt": "You are responding to an email that doesn't clearly match a specific category. Be professional and helpful.",
+          "keywords": [],
+          "auto_send": true,
+          "priority": 1,
+          "is_inbound_lead": false,
+          "enable_lead_qualification": false,
+          "enable_lead_nurturing": false,
+          "is_active": true,
+          "created_at": "2026-03-13T10:20:55.818717+00:00"
+        }
+      ]
+    },
+    {
+      "test": "REGRESSION: GET /api/knowledge-base returns 8",
+      "success": true,
+      "message": "Status: 200, Count: 8 - Expected count: 8 \u2713",
+      "timestamp": "2026-03-16T06:15:11.214334",
+      "response_data": [
+        {
+          "id": "797ccde5-3ab4-4713-9329-f2436a5880d3",
+          "title": "Company Overview",
+          "content": "We are an AI-powered email automation platform that helps businesses manage communications efficiently. Founded in 2024, serving startups to enterprises.",
+          "category": "Company Information",
+          "tags": [
+            "company",
+            "about"
+          ],
+          "is_active": true,
+          "created_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "479e416e-d3d2-4c13-bbe6-50ab7fd01631",
+          "title": "Product Features",
+          "content": "Smart Email Classification, AI-Powered Responses, Auto-Send, Meeting Detection, Follow-Up Management, Thread Tracking, Calendar Integration, Knowledge Base, Intent Management, Analytics.",
+          "category": "Product",
+          "tags": [
+            "features",
+            "product"
+          ],
+          "is_active": true,
+          "created_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "e158949f-d6e0-4e7a-b69f-fad74596a3eb",
+          "title": "Meeting and Calendar Features",
+          "content": "Detects meetings from emails, extracts details, creates calendar events with Google Meet links, handles rescheduling, sends reminders. Works with Google Calendar and Outlook.",
+          "category": "Meetings",
+          "tags": [
+            "calendar",
+            "meetings"
+          ],
+          "is_active": true,
+          "created_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "c1690efb-d35e-4520-8574-c61a971e5ecc",
+          "title": "Pricing Information",
+          "content": "Starter $29/mo (500 emails, 1 account), Professional $99/mo (2000 emails, 3 accounts, calendar, follow-ups), Enterprise Custom (unlimited). 14-day free trial.",
+          "category": "Pricing",
+          "tags": [
+            "pricing",
+            "plans"
+          ],
+          "is_active": true,
+          "created_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "93d370da-7f34-4320-a1b9-5f238a527003",
+          "title": "Getting Started Guide",
+          "content": "1. Connect Email (OAuth Gmail/Outlook) 2. Set Up Intents 3. Add Knowledge Base 4. Configure Persona 5. Test the System",
+          "category": "Documentation",
+          "tags": [
+            "guide",
+            "setup"
+          ],
+          "is_active": true,
+          "created_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "a89839fa-60d1-4048-951c-1605f455331b",
+          "title": "Support and Contact",
+          "content": "Email: support@example.com. Docs at docs.example.com. Live chat for Pro/Enterprise. Common issues: OAuth fails, emails not processing, auto-send disabled.",
+          "category": "Support",
+          "tags": [
+            "support",
+            "help"
+          ],
+          "is_active": true,
+          "created_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "49a90d1c-b0c1-4b2d-9874-3a518748928c",
+          "title": "Security and Privacy",
+          "content": "TLS 1.3, AES-256, OAuth tokens encrypted, SOC 2 Type II, GDPR/CCPA compliant. No marketing use of emails. Role-based access, 2FA, audit logs.",
+          "category": "Security",
+          "tags": [
+            "security",
+            "privacy"
+          ],
+          "is_active": true,
+          "created_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "0a9382b3-25af-44f6-825b-cab2937033fa",
+          "title": "Integration and API",
+          "content": "Gmail, Outlook, Google Calendar, Microsoft Calendar. CRM: Salesforce, HubSpot (Enterprise). RESTful API, Webhooks, SDKs for Python/JS/Java.",
+          "category": "Integration",
+          "tags": [
+            "api",
+            "integration"
+          ],
+          "is_active": true,
+          "created_at": "2026-03-13T10:20:55.818717+00:00"
+        }
+      ]
+    },
+    {
+      "test": "REGRESSION: GET /api/leads returns 3",
+      "success": false,
+      "message": "Status: 200, Count: 7 - Count mismatch: got 7, expected 3",
+      "timestamp": "2026-03-16T06:15:11.266087",
+      "response_data": [
+        {
+          "id": "87f8f1c3-2489-4846-b6f3-dcd7c58a24bd",
+          "user_id": "869da008-46f6-4b00-bd56-87c3e797f9d4",
+          "lead_name": "Toodegrees <contact",
+          "lead_email": "Toodegrees <contact@toodegrees.trade>",
+          "company_name": null,
+          "job_title": null,
+          "phone": null,
+          "stage": "awaiting_info",
+          "score": 0,
+          "priority": "medium",
+          "emails_received": 0,
+          "emails_sent": 0,
+          "last_contact_at": null,
+          "meeting_scheduled": false,
+          "is_active": true,
+          "created_at": "2026-03-16T04:52:16.462458+00:00",
+          "updated_at": "2026-03-16T04:52:16.462460+00:00"
+        },
+        {
+          "id": "4526f4ed-26e0-4baf-b7d3-a2d25ad6b3d3",
+          "user_id": "869da008-46f6-4b00-bd56-87c3e797f9d4",
+          "lead_name": "Neil Patel <np",
+          "lead_email": "Neil Patel <np@neilpatel.com>",
+          "company_name": null,
+          "job_title": null,
+          "phone": null,
+          "stage": "awaiting_info",
+          "score": 0,
+          "priority": "medium",
+          "emails_received": 0,
+          "emails_sent": 0,
+          "last_contact_at": null,
+          "meeting_scheduled": false,
+          "is_active": true,
+          "created_at": "2026-03-16T04:52:00.731209+00:00",
+          "updated_at": "2026-03-16T04:52:00.731211+00:00"
+        },
+        {
+          "id": "8e0a7344-0dbd-4e3a-8b06-e39708ff46cb",
+          "user_id": "869da008-46f6-4b00-bd56-87c3e797f9d4",
+          "lead_name": "Sarah Chen",
+          "lead_email": "sarah.chen@techstartup.io",
+          "company_name": null,
+          "job_title": null,
+          "phone": null,
+          "stage": "awaiting_info",
+          "score": 0,
+          "priority": "medium",
+          "emails_received": 0,
+          "emails_sent": 0,
+          "last_contact_at": null,
+          "meeting_scheduled": false,
+          "is_active": true,
+          "created_at": "2026-03-13T11:17:13.388762+00:00",
+          "updated_at": "2026-03-13T11:17:13.388765+00:00"
+        },
+        {
+          "id": "04ceabbf-0bb9-43a9-b317-abf23b9ebcdf",
+          "user_id": "869da008-46f6-4b00-bd56-87c3e797f9d4",
+          "lead_name": "Test",
+          "lead_email": "test@company.com",
+          "company_name": null,
+          "job_title": null,
+          "phone": null,
+          "stage": "awaiting_info",
+          "score": 0,
+          "priority": "medium",
+          "emails_received": 0,
+          "emails_sent": 0,
+          "last_contact_at": null,
+          "meeting_scheduled": false,
+          "is_active": true,
+          "created_at": "2026-03-13T11:12:50.852410+00:00",
+          "updated_at": "2026-03-13T11:12:50.852412+00:00"
+        },
+        {
+          "id": "5182902a-d332-46f1-8243-432d5c73b1fa",
+          "user_id": "869da008-46f6-4b00-bd56-87c3e797f9d4",
+          "lead_name": "Alex Rivera",
+          "lead_email": "alex.rivera@innovate.co",
+          "company_name": "InnovateCo",
+          "job_title": "Head of Operations",
+          "phone": "+1-555-0101",
+          "stage": "qualified",
+          "score": 85,
+          "priority": "high",
+          "emails_received": 3,
+          "emails_sent": 2,
+          "last_contact_at": "2026-03-13T10:20:55.818717+00:00",
+          "meeting_scheduled": true,
+          "is_active": true,
+          "created_at": "2026-03-13T10:20:55.818717+00:00",
+          "updated_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "928437b8-6fce-4a6b-97bd-89315ac75635",
+          "user_id": "869da008-46f6-4b00-bd56-87c3e797f9d4",
+          "lead_name": "Maria Santos",
+          "lead_email": "maria.santos@globalretail.com",
+          "company_name": "GlobalRetail",
+          "job_title": "IT Director",
+          "phone": "+1-555-0202",
+          "stage": "contacted",
+          "score": 65,
+          "priority": "medium",
+          "emails_received": 2,
+          "emails_sent": 1,
+          "last_contact_at": "2026-03-13T10:20:55.818717+00:00",
+          "meeting_scheduled": false,
+          "is_active": true,
+          "created_at": "2026-03-13T10:20:55.818717+00:00",
+          "updated_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "a0cd3561-08a8-42d1-bbd5-cb884d664743",
+          "user_id": "869da008-46f6-4b00-bd56-87c3e797f9d4",
+          "lead_name": "Tom Baker",
+          "lead_email": "tom.baker@edutechpro.com",
+          "company_name": "EduTechPro",
+          "job_title": "Founder",
+          "phone": null,
+          "stage": "new",
+          "score": 40,
+          "priority": "medium",
+          "emails_received": 1,
+          "emails_sent": 0,
+          "last_contact_at": null,
+          "meeting_scheduled": false,
+          "is_active": true,
+          "created_at": "2026-03-13T10:20:55.818717+00:00",
+          "updated_at": "2026-03-13T10:20:55.818717+00:00"
+        }
+      ]
+    },
+    {
+      "test": "REGRESSION: GET /api/campaign/templates returns 3",
+      "success": true,
+      "message": "Status: 200, Count: 3 - Expected count: 3 \u2713",
+      "timestamp": "2026-03-16T06:15:11.319123",
+      "response_data": [
+        {
+          "id": "0e266ca8-1b38-4416-b8ff-c9584f0c74a8",
+          "name": "Cold Outreach - Initial",
+          "description": "Initial cold outreach email for SaaS prospects",
+          "subject": "Quick question about {{company}}'s email workflow",
+          "body": "Hi {{first_name}},\n\nI noticed {{company}} is growing fast. Many teams at your stage spend hours daily managing email responses manually.\n\nWe built an AI-powered platform that automates email responses while maintaining your personal touch. Companies like yours typically see 60% time savings in the first month.\n\nWould you be open to a quick 15-minute call this week?\n\nBest,\nAmit",
+          "available_tags": [
+            "email",
+            "first_name",
+            "last_name",
+            "company",
+            "title"
+          ],
+          "template_type": "initial",
+          "times_used": 0,
+          "is_active": true,
+          "created_at": "2026-03-13T10:20:55.818717+00:00",
+          "updated_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "f7598777-f09d-4cd9-90fe-48ec2f581108",
+          "name": "Follow-up 1 - Value Add",
+          "description": "First follow-up with value proposition",
+          "subject": "Re: Quick question about {{company}}'s email workflow",
+          "body": "Hi {{first_name}},\n\nJust following up on my previous email. I wanted to share a quick case study - one of our clients reduced their email response time from 4 hours to 15 minutes using our AI assistant.\n\nWould love to show you how it works. Are you free for a brief call?\n\nBest,\nAmit",
+          "available_tags": [
+            "email",
+            "first_name",
+            "last_name",
+            "company"
+          ],
+          "template_type": "follow_up_1",
+          "times_used": 0,
+          "is_active": true,
+          "created_at": "2026-03-13T10:20:55.818717+00:00",
+          "updated_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "c926cf41-b6e9-469c-a1f5-d48a1b1bfea8",
+          "name": "Follow-up 2 - Last Touch",
+          "description": "Final follow-up before closing the loop",
+          "subject": "Re: Quick question about {{company}}'s email workflow",
+          "body": "Hi {{first_name}},\n\nI don't want to be a pest, so this will be my last note. If email automation isn't a priority right now, no worries at all.\n\nBut if you'd like to explore how AI can save your team hours each week, I'm happy to chat anytime.\n\nAll the best,\nAmit",
+          "available_tags": [
+            "email",
+            "first_name",
+            "last_name",
+            "company"
+          ],
+          "template_type": "follow_up_2",
+          "times_used": 0,
+          "is_active": true,
+          "created_at": "2026-03-13T10:20:55.818717+00:00",
+          "updated_at": "2026-03-13T10:20:55.818717+00:00"
+        }
+      ]
+    },
+    {
+      "test": "REGRESSION: GET /api/campaign/contacts returns 8",
+      "success": true,
+      "message": "Status: 200, Count: 8 - Expected count: 8 \u2713",
+      "timestamp": "2026-03-16T06:15:11.374089",
+      "response_data": [
+        {
+          "id": "1b961602-33fb-494c-9bae-4c3bec119642",
+          "email": "sarah.johnson@techcorp.com",
+          "first_name": "Sarah",
+          "last_name": "Johnson",
+          "company": "TechCorp",
+          "title": "VP of Operations",
+          "linkedin_url": null,
+          "company_domain": "techcorp.com",
+          "custom_fields": {},
+          "status": "active",
+          "email_verified": false,
+          "verification_status": null,
+          "emails_sent": 0,
+          "emails_opened": 0,
+          "emails_replied": 0,
+          "last_contacted": null,
+          "tags": [
+            "saas",
+            "enterprise"
+          ],
+          "created_at": "2026-03-13T10:20:55.818717+00:00",
+          "updated_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "682e06ed-c1db-4239-bd2a-c03809690636",
+          "email": "michael.chen@startupai.io",
+          "first_name": "Michael",
+          "last_name": "Chen",
+          "company": "StartupAI",
+          "title": "CEO",
+          "linkedin_url": null,
+          "company_domain": "startupai.io",
+          "custom_fields": {},
+          "status": "active",
+          "email_verified": false,
+          "verification_status": null,
+          "emails_sent": 0,
+          "emails_opened": 0,
+          "emails_replied": 0,
+          "last_contacted": null,
+          "tags": [
+            "startup",
+            "ai"
+          ],
+          "created_at": "2026-03-13T10:20:55.818717+00:00",
+          "updated_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "f4e94f93-3c97-45bd-8d74-b1fe9c7ffee9",
+          "email": "emily.w@growthco.com",
+          "first_name": "Emily",
+          "last_name": "Williams",
+          "company": "GrowthCo",
+          "title": "Head of Sales",
+          "linkedin_url": null,
+          "company_domain": "growthco.com",
+          "custom_fields": {},
+          "status": "active",
+          "email_verified": false,
+          "verification_status": null,
+          "emails_sent": 0,
+          "emails_opened": 0,
+          "emails_replied": 0,
+          "last_contacted": null,
+          "tags": [
+            "sales",
+            "mid-market"
+          ],
+          "created_at": "2026-03-13T10:20:55.818717+00:00",
+          "updated_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "288d0d52-c2a2-4ac7-af60-a95ea6eb45eb",
+          "email": "david.kumar@finservices.com",
+          "first_name": "David",
+          "last_name": "Kumar",
+          "company": "FinServices",
+          "title": "CTO",
+          "linkedin_url": null,
+          "company_domain": "finservices.com",
+          "custom_fields": {},
+          "status": "active",
+          "email_verified": false,
+          "verification_status": null,
+          "emails_sent": 0,
+          "emails_opened": 0,
+          "emails_replied": 0,
+          "last_contacted": null,
+          "tags": [
+            "fintech",
+            "enterprise"
+          ],
+          "created_at": "2026-03-13T10:20:55.818717+00:00",
+          "updated_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "c57d7241-3d14-4d55-8442-fa1566701c70",
+          "email": "lisa.park@mediaglobal.com",
+          "first_name": "Lisa",
+          "last_name": "Park",
+          "company": "MediaGlobal",
+          "title": "Marketing Director",
+          "linkedin_url": null,
+          "company_domain": "mediaglobal.com",
+          "custom_fields": {},
+          "status": "active",
+          "email_verified": false,
+          "verification_status": null,
+          "emails_sent": 0,
+          "emails_opened": 0,
+          "emails_replied": 0,
+          "last_contacted": null,
+          "tags": [
+            "media",
+            "marketing"
+          ],
+          "created_at": "2026-03-13T10:20:55.818717+00:00",
+          "updated_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "ecc805cc-2bf0-4fc3-9c79-63e3b81bd32a",
+          "email": "james.wilson@retailhub.com",
+          "first_name": "James",
+          "last_name": "Wilson",
+          "company": "RetailHub",
+          "title": "COO",
+          "linkedin_url": null,
+          "company_domain": "retailhub.com",
+          "custom_fields": {},
+          "status": "active",
+          "email_verified": false,
+          "verification_status": null,
+          "emails_sent": 0,
+          "emails_opened": 0,
+          "emails_replied": 0,
+          "last_contacted": null,
+          "tags": [
+            "retail",
+            "ecommerce"
+          ],
+          "created_at": "2026-03-13T10:20:55.818717+00:00",
+          "updated_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "5f29c252-3d8d-4c07-8f6c-387e0dbd934e",
+          "email": "priya.sharma@healthtechpro.com",
+          "first_name": "Priya",
+          "last_name": "Sharma",
+          "company": "HealthTechPro",
+          "title": "Product Manager",
+          "linkedin_url": null,
+          "company_domain": "healthtechpro.com",
+          "custom_fields": {},
+          "status": "active",
+          "email_verified": false,
+          "verification_status": null,
+          "emails_sent": 0,
+          "emails_opened": 0,
+          "emails_replied": 0,
+          "last_contacted": null,
+          "tags": [
+            "healthtech",
+            "saas"
+          ],
+          "created_at": "2026-03-13T10:20:55.818717+00:00",
+          "updated_at": "2026-03-13T10:20:55.818717+00:00"
+        },
+        {
+          "id": "ee653bf7-da11-4f40-bf35-ad3617ce5540",
+          "email": "robert.t@cloudnine.io",
+          "first_name": "Robert",
+          "last_name": "Taylor",
+          "company": "CloudNine",
+          "title": "Engineering Lead",
+          "linkedin_url": null,
+          "company_domain": "cloudnine.io",
+          "custom_fields": {},
+          "status": "active",
+          "email_verified": false,
+          "verification_status": null,
+          "emails_sent": 0,
+          "emails_opened": 0,
+          "emails_replied": 0,
+          "last_contacted": null,
+          "tags": [
+            "cloud",
+            "devtools"
+          ],
+          "created_at": "2026-03-13T10:20:55.818717+00:00",
+          "updated_at": "2026-03-13T10:20:55.818717+00:00"
+        }
+      ]
+    },
+    {
+      "test": "REGRESSION: GET /api/campaign/campaigns returns 1",
+      "success": true,
+      "message": "Status: 200, Count: 1 - Expected count: 1 \u2713",
+      "timestamp": "2026-03-16T06:15:11.431728",
+      "response_data": [
+        {
+          "id": "7e72d00c-ea5b-4691-beb0-8d42dd36fab5",
+          "name": "Q1 2026 SaaS Outreach",
+          "description": "Cold outreach to SaaS founders and enterprise prospects",
+          "contact_ids": [
+            "1b961602-33fb-494c-9bae-4c3bec119642",
+            "682e06ed-c1db-4239-bd2a-c03809690636",
+            "f4e94f93-3c97-45bd-8d74-b1fe9c7ffee9",
+            "288d0d52-c2a2-4ac7-af60-a95ea6eb45eb",
+            "c57d7241-3d14-4d55-8442-fa1566701c70"
+          ],
+          "contact_tags": [
+            "saas",
+            "enterprise"
+          ],
+          "list_ids": [],
+          "initial_template_id": "0e266ca8-1b38-4416-b8ff-c9584f0c74a8",
+          "follow_up_config": {
+            "enabled": true,
+            "count": 2,
+            "intervals": [
+              3,
+              5
+            ],
+            "template_ids": [
+              "f7598777-f09d-4cd9-90fe-48ec2f581108",
+              "c926cf41-b6e9-469c-a1f5-d48a1b1bfea8"
+            ]
+          },
+          "tracking_settings": {
+            "enable_open_tracking": true,
+            "enable_click_tracking": true,
+            "enable_reply_tracking": true,
+            "enable_sentiment_analysis": true
+          },
+          "email_account_ids": [],
+          "daily_limit_per_account": 50,
+          "random_delay_min": 60,
+          "random_delay_max": 300,
+          "scheduled_start": null,
+          "scheduled_end": null,
+          "timezone": "Asia/Kolkata",
+          "status": "draft",
+          "total_contacts": 5,
+          "emails_sent": 0,
+          "emails_pending": 5,
+          "emails_failed": 0,
+          "emails_opened": 0,
+          "emails_clicked": 0,
+          "emails_replied": 0,
+          "emails_bounced": 0,
+          "open_rate": 0.0,
+          "click_rate": 0.0,
+          "reply_rate": 0.0,
+          "bounce_rate": 0.0,
+          "positive_replies": 0,
+          "neutral_replies": 0,
+          "negative_replies": 0,
+          "leads_generated": 0,
+          "lead_rate": 0.0,
+          "opportunities_created": 0,
+          "opportunities_rate": 0.0,
+          "conversions": 0,
+          "conversion_rate": 0.0,
+          "emails_delivered": 0,
+          "delivery_rate": 0.0,
+          "inbox_rate": 0.0,
+          "verify_emails": false,
+          "created_at": "2026-03-13T10:20:55.818717+00:00",
+          "updated_at": "2026-03-13T10:20:55.818717+00:00",
+          "started_at": null,
+          "completed_at": null
+        }
+      ]
+    },
+    {
+      "test": "REGRESSION: GET /api/test-session/scenarios returns 8",
+      "success": true,
+      "message": "Status: 200, Count: 8 - Expected count: 8 \u2713",
+      "timestamp": "2026-03-16T06:15:11.483506",
+      "response_data": [
+        {
+          "id": "pricing_lead",
+          "title": "Pricing Inquiry (Lead)",
+          "description": "A potential customer asking about pricing and plans",
+          "icon": "dollar",
+          "category": "lead",
+          "from_email": "sarah.chen@techstartup.io",
+          "subject": "Pricing for a growing startup",
+          "body": "Hi there,\n\nWe're a tech startup with about 50 employees and growing fast. Our team spends too much time managing emails manually.\n\nCould you share your pricing plans? We're particularly interested in automation features and CRM integration.\n\nThanks,\nSarah Chen\nCOO, TechStartup.io"
+        },
+        {
+          "id": "demo_request",
+          "title": "Demo Request (Lead)",
+          "description": "Prospect requesting a product demo",
+          "icon": "play",
+          "category": "lead",
+          "from_email": "james.wilson@enterprise.com",
+          "subject": "Requesting a product demo",
+          "body": "Hello,\n\nI head the operations team at Enterprise Corp (200+ employees). We've been looking for an AI-powered email solution and your product caught my attention.\n\nWould it be possible to schedule a demo? We'd like to see the intent classification and auto-response features in action.\n\nBest regards,\nJames Wilson\nVP Operations"
+        },
+        {
+          "id": "meeting_schedule",
+          "title": "Schedule Meeting",
+          "description": "Someone requesting to schedule a meeting",
+          "icon": "calendar",
+          "category": "meeting",
+          "from_email": "priya.kumar@partnerfirm.com",
+          "subject": "Let's schedule a call next Tuesday",
+          "body": "Hi,\n\nI'd love to discuss a potential partnership between our companies. Are you available next Tuesday at 2 PM IST for a 30-minute call?\n\nLooking forward to hearing from you.\n\nBest,\nPriya Kumar"
+        },
+        {
+          "id": "meeting_reschedule",
+          "title": "Reschedule Meeting",
+          "description": "Request to change an existing meeting time",
+          "icon": "clock",
+          "category": "meeting",
+          "from_email": "alex.rivera@client.co",
+          "subject": "Need to reschedule our call",
+          "body": "Hi,\n\nSomething came up and I won't be able to make our scheduled call. Would Wednesday at 3 PM work instead? Sorry for the inconvenience.\n\nThanks,\nAlex"
+        },
+        {
+          "id": "support_issue",
+          "title": "Support Request",
+          "description": "A user reporting a problem or asking for help",
+          "icon": "help",
+          "category": "support",
+          "from_email": "mike.thomas@userfirm.com",
+          "subject": "Issue with email integration",
+          "body": "Hello support team,\n\nI'm having trouble connecting my Gmail account. The OAuth flow keeps failing with a redirect error. I've tried multiple browsers but the issue persists.\n\nCan you help me troubleshoot this?\n\nThanks,\nMike Thomas"
+        },
+        {
+          "id": "general_inquiry",
+          "title": "General Question",
+          "description": "General product or company inquiry",
+          "icon": "info",
+          "category": "general",
+          "from_email": "lisa.park@curious.co",
+          "subject": "Question about your AI capabilities",
+          "body": "Hi,\n\nI came across your product and I'm curious about how the AI email classification works. Does it learn from user behavior over time? Also, what languages do you support?\n\nThanks,\nLisa Park"
+        },
+        {
+          "id": "thank_you",
+          "title": "Thank You / Positive Feedback",
+          "description": "Customer sending appreciation or positive feedback",
+          "icon": "heart",
+          "category": "general",
+          "from_email": "david.lee@happyclient.com",
+          "subject": "Great experience with your tool!",
+          "body": "Hey team,\n\nJust wanted to say thank you for the amazing product! Our response time has dropped from 4 hours to under 15 minutes since we started using your platform. The team loves it.\n\nKeep up the great work!\n\nDavid"
+        },
+        {
+          "id": "qualification_answer",
+          "title": "Lead Qualification Reply",
+          "description": "Lead answering qualification questions",
+          "icon": "check",
+          "category": "lead",
+          "from_email": "sarah.chen@techstartup.io",
+          "subject": "Re: Pricing for a growing startup",
+          "body": "Hi,\n\nThanks for the info! To answer your questions:\n\n- Team size handling emails: About 15 people across support and sales\n- Monthly email volume: Around 5,000-8,000 emails\n- Budget: We're flexible, looking at $200-500/month range\n\nWould love to see a demo if possible!\n\nSarah"
+        }
+      ]
+    },
+    {
+      "test": "REGRESSION: GET /api/test-session/compare-options returns KB(8), intents(8), personas(5)",
+      "success": false,
+      "message": "Status: 200 - KB:8(exp:8), Intents:8(exp:8), Personas:0(exp:5)",
+      "timestamp": "2026-03-16T06:15:11.533976",
+      "response_data": {
+        "knowledge_base": [
+          {
+            "id": "797ccde5-3ab4-4713-9329-f2436a5880d3",
+            "title": "Company Overview",
+            "content": "We are an AI-powered email automation platform that helps businesses manage communications efficiently. Founded in 2024, serving startups to enterprises.",
+            "category": "Company Information"
+          },
+          {
+            "id": "479e416e-d3d2-4c13-bbe6-50ab7fd01631",
+            "title": "Product Features",
+            "content": "Smart Email Classification, AI-Powered Responses, Auto-Send, Meeting Detection, Follow-Up Management, Thread Tracking, Calendar Integration, Knowledge Base, Intent Management, Analytics.",
+            "category": "Product"
+          },
+          {
+            "id": "e158949f-d6e0-4e7a-b69f-fad74596a3eb",
+            "title": "Meeting and Calendar Features",
+            "content": "Detects meetings from emails, extracts details, creates calendar events with Google Meet links, handles rescheduling, sends reminders. Works with Google Calendar and Outlook.",
+            "category": "Meetings"
+          },
+          {
+            "id": "c1690efb-d35e-4520-8574-c61a971e5ecc",
+            "title": "Pricing Information",
+            "content": "Starter $29/mo (500 emails, 1 account), Professional $99/mo (2000 emails, 3 accounts, calendar, follow-ups), Enterprise Custom (unlimited). 14-day free trial.",
+            "category": "Pricing"
+          },
+          {
+            "id": "93d370da-7f34-4320-a1b9-5f238a527003",
+            "title": "Getting Started Guide",
+            "content": "1. Connect Email (OAuth Gmail/Outlook) 2. Set Up Intents 3. Add Knowledge Base 4. Configure Persona 5. Test the System",
+            "category": "Documentation"
+          },
+          {
+            "id": "a89839fa-60d1-4048-951c-1605f455331b",
+            "title": "Support and Contact",
+            "content": "Email: support@example.com. Docs at docs.example.com. Live chat for Pro/Enterprise. Common issues: OAuth fails, emails not processing, auto-send disabled.",
+            "category": "Support"
+          },
+          {
+            "id": "49a90d1c-b0c1-4b2d-9874-3a518748928c",
+            "title": "Security and Privacy",
+            "content": "TLS 1.3, AES-256, OAuth tokens encrypted, SOC 2 Type II, GDPR/CCPA compliant. No marketing use of emails. Role-based access, 2FA, audit logs.",
+            "category": "Security"
+          },
+          {
+            "id": "0a9382b3-25af-44f6-825b-cab2937033fa",
+            "title": "Integration and API",
+            "content": "Gmail, Outlook, Google Calendar, Microsoft Calendar. CRM: Salesforce, HubSpot (Enterprise). RESTful API, Webhooks, SDKs for Python/JS/Java.",
+            "category": "Integration"
+          }
+        ],
+        "intents": [
+          {
+            "id": "c2b9554e-e9a1-4c95-9497-f43fce288b56",
+            "name": "Meeting Request",
+            "description": "Handle meeting scheduling requests",
+            "is_inbound_lead": false,
+            "is_default": false
+          },
+          {
+            "id": "3741ab8a-e2bc-4266-930f-2706f159cddc",
+            "name": "Meeting Reschedule",
+            "description": "Handle meeting rescheduling requests",
+            "is_inbound_lead": false,
+            "is_default": false
+          },
+          {
+            "id": "765b5749-a0a6-47fb-8aa7-81d0ea72fadf",
+            "name": "Support Request",
+            "description": "Handle support and help requests",
+            "is_inbound_lead": false,
+            "is_default": false
+          },
+          {
+            "id": "607e825a-cc1b-4028-9360-7e1eecc46243",
+            "name": "Demo Request",
+            "description": "Handle demo and trial requests (lead intent)",
+            "is_inbound_lead": true,
+            "is_default": false
+          },
+          {
+            "id": "771e98e1-893d-4b9f-9b6e-3ffccd14f449",
+            "name": "Pricing Request",
+            "description": "Handle pricing and cost inquiries (lead intent)",
+            "is_inbound_lead": true,
+            "is_default": false
+          },
+          {
+            "id": "480bc40a-5c9a-4ab9-8280-8cd5b088a9fe",
+            "name": "General Inquiry",
+            "description": "Handle general questions and information requests",
+            "is_inbound_lead": false,
+            "is_default": false
+          },
+          {
+            "id": "6550d239-aacd-4195-bbfc-8a449f40b365",
+            "name": "Thank You",
+            "description": "Handle thank you messages and positive feedback",
+            "is_inbound_lead": false,
+            "is_default": false
+          },
+          {
+            "id": "1e0d419b-09ce-45a6-8354-7e384042e4d1",
+            "name": "Default Response",
+            "description": "Default response for emails that don't match any specific intent",
+            "is_inbound_lead": false,
+            "is_default": true
+          }
+        ],
+        "current_persona": "",
+        "preset_personas": [
+          {
+            "id": "friendly",
+            "label": "Friendly & Casual",
+            "text": "You are warm, approachable, and use a casual tone. Use first names, contractions, and keep things light. End with something positive."
+          },
+          {
+            "id": "formal",
+            "label": "Formal & Corporate",
+            "text": "You are highly professional and formal. Use complete sentences, proper titles, and maintain a corporate tone. Avoid slang or casual language."
+          },
+          {
+            "id": "concise",
+            "label": "Ultra Concise",
+            "text": "You are extremely brief and to-the-point. No fluff, no pleasantries beyond a quick greeting. Answer in 2-3 sentences maximum."
+          },
+          {
+            "id": "consultative",
+            "label": "Consultative Expert",
+            "text": "You are a trusted advisor. Ask clarifying questions, provide expert insights, and guide the conversation toward the best solution. Show deep domain expertise."
+          },
+          {
+            "id": "enthusiastic",
+            "label": "Enthusiastic & Energetic",
+            "text": "You are highly enthusiastic and passionate about helping. Use exclamation points sparingly but effectively. Show genuine excitement about the prospect's needs."
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -471,9 +471,28 @@ async def send_test_message(
         # Build updated follow-ups list (cancelled + new)
         all_followups = cancelled_followups + new_followups
         
-        # Add calendar event if created
+        # Add calendar event if created (handle reschedule - remove old events)
         updated_calendar = session_data.get('calendar_events', [])
         if calendar_event:
+            is_reschedule = meeting_details.get('is_reschedule', False) if meeting_details else False
+            if is_reschedule and updated_calendar:
+                # Mark old events as cancelled
+                cancelled_events = []
+                for old_ev in updated_calendar:
+                    old_ev['status'] = 'cancelled'
+                    old_ev['cancelled_reason'] = 'rescheduled'
+                    cancelled_events.append(old_ev)
+                updated_calendar = cancelled_events
+                # Log the cancellation
+                updated_actions.append({
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "action": "old_events_cancelled",
+                    "details": {
+                        "count": len(cancelled_events),
+                        "reason": "Meeting rescheduled",
+                        "events": [{"title": e.get("title"), "start_time": e.get("start_time")} for e in cancelled_events]
+                    }
+                })
             updated_calendar.append(calendar_event)
         
         # Update session in DB
@@ -515,7 +534,7 @@ async def send_test_message(
             pipeline_steps.append(("lead", "Lead Processed", f"Stage: {lead_info['stage'] if lead_info else 'new'}", lead_action is not None))
         if request.is_reply:
             pipeline_steps.append(("cancel_followups", "Follow-ups Cancelled", f"{len(cancelled_followups)} cancelled", len(cancelled_followups) > 0))
-        pipeline_steps.append(("meeting", "Meeting Detection", f"{'Detected' if is_meeting else 'None'}", True))
+        pipeline_steps.append(("meeting", "Meeting Detection", f"{'Detected' if is_meeting else 'None'}{' (Reschedule)' if is_meeting and meeting_details and meeting_details.get('is_reschedule') else ''}", True))
         pipeline_steps.append(("draft", "Draft Generated", f"{len(draft)} chars", len(draft) > 0))
         pipeline_steps.append(("validate", "Draft Validated", f"{'Passed' if is_valid else 'Issues found'}", True))
         if new_followups:

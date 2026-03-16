@@ -847,14 +847,64 @@ async def replay_and_compare(
 
     results = []
 
-    for variant in request.variants:
+    # Pre-compute shared data: auto-classify intent and detect meeting ONCE, reuse across variants
+    ai_service_shared = AIAgentService(db)
+    cached_auto_intent = None
+    cached_meeting = None
+    rate_limited = False
+
+    # Auto-classify intent (shared across variants without override)
+    for attempt in range(3):
+        try:
+            auto_intent_id, auto_confidence, auto_intent_doc = await ai_service_shared.classify_intent(test_email, user_id)
+            cached_auto_intent = (auto_intent_id, auto_confidence, auto_intent_doc)
+            break
+        except Exception as e:
+            if "429" in str(e) and attempt < 2:
+                import asyncio
+                await asyncio.sleep(4 * (attempt + 1))
+            else:
+                if "429" in str(e):
+                    rate_limited = True
+                cached_auto_intent = (None, 0.0, None)
+                break
+
+    import asyncio
+    await asyncio.sleep(2)
+
+    # Detect meeting (shared)
+    for attempt in range(3):
+        try:
+            is_mtg, mtg_conf, mtg_details = await ai_service_shared.detect_meeting(test_email, thread_context=[])
+            cached_meeting = (is_mtg, mtg_conf, mtg_details)
+            break
+        except Exception as e:
+            if "429" in str(e) and attempt < 2:
+                await asyncio.sleep(4 * (attempt + 1))
+            else:
+                if "429" in str(e):
+                    rate_limited = True
+                cached_meeting = (False, 0.0, {})
+                break
+
+    if rate_limited:
+        raise HTTPException(
+            status_code=429,
+            detail="AI API rate limit reached. The Groq free tier has a daily token limit. Please try again later or upgrade to a higher tier."
+        )
+
+    for idx, variant in enumerate(request.variants):
+        # Add delay between variants to avoid API rate limits
+        if idx > 0:
+            await asyncio.sleep(4)
+        
         try:
             steps = []
             tokens = 0
 
             ai_service = AIAgentService(db)
 
-            # STEP 1: Intent Classification (or override)
+            # STEP 1: Intent Classification (override or use cached)
             if variant.intent_override_id:
                 intent_doc = await db.intents.find_one({"id": variant.intent_override_id, "user_id": user_id})
                 if not intent_doc:
@@ -863,15 +913,15 @@ async def replay_and_compare(
                 confidence = 1.0
                 steps.append({"step": "intent", "detail": f"Override: {intent_doc['name']}", "success": True})
             else:
-                intent_id, confidence, intent_doc = await ai_service.classify_intent(test_email, user_id)
+                intent_id, confidence, intent_doc = cached_auto_intent
                 steps.append({
                     "step": "intent",
                     "detail": f"{intent_doc.get('name', 'Unknown') if intent_doc else 'None'} ({confidence:.0%})",
                     "success": intent_doc is not None
                 })
 
-            # STEP 2: Meeting Detection
-            is_meeting, meeting_conf, meeting_details = await ai_service.detect_meeting(test_email, thread_context=[])
+            # STEP 2: Meeting Detection (use cached)
+            is_meeting, meeting_conf, meeting_details = cached_meeting
             steps.append({"step": "meeting", "detail": f"{'Detected' if is_meeting else 'None'} ({meeting_conf:.0%})", "success": True})
 
             # STEP 3: Draft Generation with overrides
@@ -897,18 +947,43 @@ async def replay_and_compare(
 
             ai_service._get_draft_context = _patched_context
 
-            draft, draft_tokens = await ai_service.generate_draft(
-                email=test_email,
-                user_id=user_id,
-                intent_id=intent_id,
-                thread_context=[],
-                meeting_info={"detected": is_meeting, "confidence": meeting_conf, "details": meeting_details} if is_meeting else None
-            )
+            # Generate draft with retry for rate limits
+            draft = ""
+            draft_tokens = 0
+            for attempt in range(3):
+                try:
+                    draft, draft_tokens = await ai_service.generate_draft(
+                        email=test_email,
+                        user_id=user_id,
+                        intent_id=intent_id,
+                        thread_context=[],
+                        meeting_info={"detected": is_meeting, "confidence": meeting_conf, "details": meeting_details} if is_meeting else None
+                    )
+                    break
+                except Exception as gen_err:
+                    if "429" in str(gen_err) and attempt < 2:
+                        import asyncio
+                        await asyncio.sleep(3 * (attempt + 1))
+                    else:
+                        raise
             tokens += draft_tokens
             steps.append({"step": "draft", "detail": f"{len(draft)} chars", "success": len(draft) > 0})
 
-            # STEP 4: Validation
-            is_valid, issues, val_tokens = await ai_service.validate_draft(draft, test_email, thread_context=[])
+            # STEP 4: Validation with retry
+            is_valid = True
+            issues = []
+            val_tokens = 0
+            if draft:
+                for attempt in range(3):
+                    try:
+                        is_valid, issues, val_tokens = await ai_service.validate_draft(draft, test_email, thread_context=[])
+                        break
+                    except Exception as val_err:
+                        if "429" in str(val_err) and attempt < 2:
+                            import asyncio
+                            await asyncio.sleep(3 * (attempt + 1))
+                        else:
+                            raise
             tokens += val_tokens
             steps.append({"step": "validate", "detail": f"{'Passed' if is_valid else 'Failed'}", "success": is_valid})
 

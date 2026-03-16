@@ -391,7 +391,12 @@ const ReplayCompare = ({ email }) => {
       setResults(data);
       toast.success('Comparison complete!');
     } catch (e) {
-      toast.error('Comparison failed: ' + (e.response?.data?.detail || e.message));
+      const detail = e.response?.data?.detail || e.message;
+      if (e.response?.status === 429) {
+        toast.error('AI API rate limit reached. Please wait a few minutes and try again.');
+      } else {
+        toast.error('Comparison failed: ' + detail);
+      }
     } finally {
       setLoading(false);
     }
